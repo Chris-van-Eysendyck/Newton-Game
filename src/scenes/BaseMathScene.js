@@ -27,6 +27,7 @@ import { DEFAULT_PILOT, resolvePilot } from './pilot.js';
 import { createStarfield, preloadSky } from './fx/starfield.js';
 import { ENGINE_OFFSET, NOSE_OFFSET, addShip, preloadShips } from './fx/ships.js';
 import { attachTrail, explode, fireLaser } from './fx/weapons.js';
+import { addStation } from './fx/station.js';
 import { sfx } from './fx/sfx.js';
 import { FONT, ensureFxTextures } from './fx/textures.js';
 import { COLORS, addButton, addStarCounter, drawPanel, toast } from './ui/Button.js';
@@ -532,28 +533,19 @@ export class BaseMathScene extends Phaser.Scene {
             this.tweens.add({ targets: this.target, alpha: 0, duration: 300 });
         }
 
-        const station = this.add.graphics({ x: 1480, y: SHIP.y });
-        station.fillStyle(0x333355, 1).fillCircle(0, 0, 60);
-        station.lineStyle(10, 0x9999bb, 1).strokeCircle(0, 0, 75);
-        station.fillStyle(0x9999bb, 1).fillRect(-150, -8, 300, 16).fillRect(-8, -150, 16, 300);
-        station.fillStyle(0x66ccff, 1).fillCircle(0, 0, 18);
-        [[-150, 0], [150, 0], [0, -150], [0, 150]].forEach(([x, y]) => station.fillStyle(0xffd23f, 1).fillCircle(x, y, 7));
-
+        // The station glides in from the right; the ship is pulled into its docking port.
+        const station = addStation(this, 1560, SHIP.y - 40, { scale: 0.8 });
         this.sky.setSpeed(0.4);
         this.tweens.add({
             targets: station,
-            x: 1040,
-            duration: 1200,
+            x: 1085,
+            duration: 1400,
             ease: 'Sine.easeOut',
-            onComplete: () => this.tweens.add({
-                targets: this.ship,
-                x: 880,
-                duration: 1300,
-                ease: 'Sine.easeInOut',
-                onComplete: () => this.showSummary(),
+            onComplete: () => station.dock(this.ship, NOSE_OFFSET[this.ship.shipId], () => {
+                sfx.coin(6);
+                this.time.delayedCall(1100, () => this.showSummary());  // a moment to see it docked
             }),
         });
-        this.tweens.add({ targets: station, angle: 90, duration: 6000, repeat: -1 });
     }
 
     showSummary() {
