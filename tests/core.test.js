@@ -488,9 +488,9 @@ describe('clock', () => {
 describe('profile', () => {
     const run = { level: 'reis', at: at(3), questions: 20, correct: 18, durationMs: 240000 };
 
-    test('a new profile: version 1, tafel van 10 only, no thresholds yet', () => {
+    test('a new profile: version 2, tafel van 10 only, no thresholds yet', () => {
         const profile = createProfile('Zoë', at(1));
-        assert.equal(profile.version, 1);
+        assert.equal(profile.version, 2);
         assert.deepEqual(profile.config.unlockedTables, [10]);
         assert.deepEqual(profile.config.thresholds, { typed: null, mc: null });
         assert.deepEqual(profile.facts, {});

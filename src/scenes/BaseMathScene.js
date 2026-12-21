@@ -4,27 +4,51 @@
  * Licensed under the MIT License
  * https://github.com/Chris-van-Eysendyck/Newton-Game
  *
- * Shared base for the maaltafel levels: ship, target, HUD, effects, question lifecycle,
- * saving, docking. A level only adds its input. See docs/maaltafels-handover.md §3, §10.
+ * Shared base for every level: sky, ship, target, HUD, effects, stars, question lifecycle,
+ * saving, docking. A level only adds its input and its run. See docs/maaltafels-handover.md §3, §10.
  *
- * The rules (what to ask, what counts, what gets saved) live in src/core/run.js.
- * The ship flies itself and a wrong answer never ends the run or damages anything.
+ * The rules (what to ask, what counts, what gets saved) live in src/core/ (run.js for the
+ * maaltafels, drills.js for level 1–4, rewards.js for stars). This file draws.
+ *
+ * Settled rules this scene keeps:
+ *  - The ship flies itself. The only input is the answer. Nothing to steer or dodge.
+ *  - A wrong answer never ends the run and never costs anything but the combo.
+ *  - A miss shows the whole sum with the right answer.
  */
 
 import { openProfileStore } from '../storage.js';
 import { createLatencyClock } from '../core/clock.js';
-import { ProfileError } from '../core/profile.js';
-import { RunError, createRun } from '../core/run.js';
+import { ProfileError, createProfile } from '../core/profile.js';
+import { RunError } from '../core/run.js';
+import {
+    MEDALS, SLOT_NAMES, affordable, applyAnswer, applyFinish, equippedItem, nextGoal,
+} from '../core/rewards.js';
+import { DEFAULT_PILOT, resolvePilot } from './pilot.js';
+import { createStarfield, preloadSky } from './fx/starfield.js';
+import { ENGINE_OFFSET, NOSE_OFFSET, addShip, preloadShips } from './fx/ships.js';
+import { attachTrail, explode, fireLaser } from './fx/weapons.js';
+import { addStation } from './fx/station.js';
+import { sfx } from './fx/sfx.js';
+import { FONT, ensureFxTextures } from './fx/textures.js';
+import { COLORS, addButton, addStarCounter, drawPanel, toast } from './ui/Button.js';
 
 const WIDTH = 1280;
 const HEIGHT = 720;
-const SHIP = { x: 170, y: 480 };
-const TARGET = { x: 560, y: 480 };
+const SHIP = { x: 170, y: 490 };
+const TARGET = { x: 600, y: 490 };
 export const PANEL = { x: 380, y: 215, width: 600, height: 240 };
 
-const PRAISE = ['SUPER!', 'TOP!', 'GOED ZO!', 'KNAP!', 'RAAK!', 'YES!'];
-const PAUSE_AFTER_HIT_MS = 1000;
-const PAUSE_AFTER_MISS_MS = 2200;  // long enough to read the whole fact
+/** The splitshuis inside the panel: total on top, two parts below. */
+export const SPLIT = {
+    top: { x: PANEL.x, y: PANEL.y - 62 },
+    left: { x: PANEL.x - 110, y: PANEL.y + 58 },
+    right: { x: PANEL.x + 110, y: PANEL.y + 58 },
+    radius: 46,
+};
+
+const PRAISE = ['SUPER!', 'TOP!', 'GOED ZO!', 'KNAP!', 'RAAK!', 'YES!', 'WAUW!', 'PRIMA!'];
+const PAUSE_AFTER_HIT_MS = 1100;
+const PAUSE_AFTER_MISS_MS = 2200;  // long enough to read the whole sum
 
 const PROBLEMS = {
     storage: 'Voortgang kan in deze browser\nniet bewaard worden.',
@@ -33,11 +57,28 @@ const PROBLEMS = {
     unknown: 'Er ging iets mis bij het starten.',
 };
 
+const textStyle = (size, color = '#ffffff', extra = {}) => ({
+    fontSize: `${size}px`,
+    fontFamily: FONT, fontStyle: 'bold',
+    color,
+    stroke: '#000000',
+    strokeThickness: Math.max(3, Math.round(size / 9)),
+    ...extra,
+});
+
 export class BaseMathScene extends Phaser.Scene {
 
     /**
      * @param {string} key  scene key
-     * @param {{ levelId: 'reis'|'warp', title: string, intro: string }} level
+     * @param {object} level
+     * @param {string} level.levelId     'reis', 'level1' … (also the key for stars and medals)
+     * @param {string} level.title
+     * @param {string} level.intro
+     * @param {(options: { profile: object }) => object} level.createRun
+     * @param {boolean} [level.needsProfile]  true: refuse to play without stored progress (maaltafels)
+     * @param {string} [level.doneTitle]      heading on the summary
+     * @param {boolean} [level.replay]        offer OPNIEUW on the summary
+     * @param {string} [level.goodbye]        last line on the summary
      */
     constructor(key, level) {
         super(key);
@@ -45,10 +86,8 @@ export class BaseMathScene extends Phaser.Scene {
     }
 
     preload() {
-        if (!this.textures.exists('background')) this.load.image('background', 'assets/space.png');
-        if (!this.textures.exists('ship')) {
-            this.load.spritesheet('ship', 'assets/spaceship.png', { frameWidth: 176, frameHeight: 96 });
-        }
+        preloadSky(this);
+        preloadShips(this);
         if (!this.textures.exists('asteroid')) this.load.image('asteroid', 'assets/Asteroid2.png');
     }
 
@@ -57,23 +96,18 @@ export class BaseMathScene extends Phaser.Scene {
         this.clock = createLatencyClock();
         this.run = null;
         this.store = null;
+        this.offline = false;
         this.question = null;
         this.target = null;
         this.saveWarning = null;
+        this.misses = 0;
+        this.runStars = 0;
+        this.runMedals = [];
 
-        this.background = this.add.tileSprite(WIDTH / 2, HEIGHT / 2, WIDTH, HEIGHT, 'background');
-        if (!this.anims.exists('fly')) {
-            this.anims.create({
-                key: 'fly',
-                frames: this.anims.generateFrameNumbers('ship', { start: 0, end: 2 }),
-                frameRate: 15,
-                repeat: -1
-            });
-        }
-        this.ship = this.add.sprite(SHIP.x, SHIP.y, 'ship').play('fly');
-        this.shield = this.add.circle(SHIP.x, SHIP.y, 85).setStrokeStyle(5, 0x66ccff).setAlpha(0);
+        ensureFxTextures(this);
+        this.sky = createStarfield(this);
 
-        this.addButton(90, 45, 150, 54, '◀ STOP', () => this.scene.start('Start'), 26);
+        addButton(this, 90, 42, 150, 54, '◀ STOP', () => this.scene.start('Start'), { fontSize: 24, color: COLORS.red });
         this.input.keyboard.on('keydown', this.handleKey, this);
 
         // Leaving mid-run still logs the session; closing the tab too.
@@ -83,36 +117,67 @@ export class BaseMathScene extends Phaser.Scene {
         window.addEventListener('pageshow', this.onPageShow);
         this.events.once('shutdown', this.cleanUp, this);
 
-        try {
-            this.store = openProfileStore();
-        } catch (error) {
-            this.showProblem(PROBLEMS.storage, error);
-            return;
-        }
+        const profile = this.loadProfile();
+        if (!profile) return;
 
-        let profile;
         try {
-            profile = this.store.load(this.registry.get('activeProfile'));
-            this.run = createRun({ profile, levelId: this.level.levelId });
+            this.run = this.level.createRun({ profile });
         } catch (error) {
-            const text = error instanceof RunError ? PROBLEMS[error.code]
-                : error instanceof ProfileError ? PROBLEMS.profile
-                    : PROBLEMS.unknown;
-            this.showProblem(text, error);
+            this.showProblem(error instanceof RunError ? PROBLEMS[error.code] ?? PROBLEMS.unknown : PROBLEMS.unknown, error);
             return;
         }
 
         this.pilotName = profile.name;
+        this.hangar = profile.hangar;
+        this.buildShip();
+        this.buildHud();
         this.buildPlayfield();
         this.createInput();
         this.showIntro();
+
+        if (this.offline) {
+            this.add.text(640, 702, '⚠ Deze browser kan niets bewaren: je sterren blijven niet staan.', {
+                fontSize: '20px', fontFamily: 'Arial', color: '#ffaa44',
+            }).setOrigin(0.5);
+        }
     }
 
-    update() {
-        this.background.tilePositionX += 2;
-        if (this.target?.active) {
-            this.target.angle += 0.2;
-            this.target.y = TARGET.y + Math.sin(this.time.now / 700) * 8;
+    /** The pilot's profile, or null after showing why there is none. */
+    loadProfile() {
+        try {
+            this.store = openProfileStore();
+        } catch (error) {
+            if (this.level.needsProfile) {
+                this.showProblem(PROBLEMS.storage, error);
+                return null;
+            }
+            // Level 1–4 still play without storage; they just can't keep the stars.
+            this.offline = true;
+            return createProfile(DEFAULT_PILOT);
+        }
+
+        let slug = this.registry.get('activeProfile');
+        if (!slug) {
+            const pilot = resolvePilot(this.registry);
+            slug = pilot.status === 'ok' ? pilot.slug : null;
+        }
+        try {
+            return this.store.load(slug);
+        } catch (error) {
+            this.showProblem(error instanceof ProfileError ? PROBLEMS.profile : PROBLEMS.unknown, error);
+            return null;
+        }
+    }
+
+    update(time, delta) {
+        this.sky?.update(delta);
+        if (this.ship && this.phase !== 'dock' && this.phase !== 'done') {
+            this.ship.y = SHIP.y + Math.sin(time / 520) * 7;
+            this.glow?.setPosition(this.ship.x, this.ship.y);
+        }
+        if (this.target?.active && !this.target.leaving) {
+            this.target.angle += 0.25;
+            this.target.y = TARGET.y + Math.sin(time / 700) * 9;
         }
     }
 
@@ -136,83 +201,96 @@ export class BaseMathScene extends Phaser.Scene {
     onDock() {}
 
     // ------------------------------------------------------------------
-    // Question lifecycle
+    // Building
     // ------------------------------------------------------------------
+
+    buildShip() {
+        const look = this.hangar.equipped;
+        this.glow = this.add.image(SHIP.x, SHIP.y, 'fx-dot').setTint(0x66ccff).setBlendMode(Phaser.BlendModes.ADD)
+            .setScale(5).setAlpha(0).setDepth(4);
+        this.ship = addShip(this, -200, SHIP.y, look).setDepth(5);
+        this.trail = attachTrail(this, this.ship, equippedItem(this.hangar, 'trail').id, ENGINE_OFFSET[this.ship.shipId]);
+        this.shield = this.add.circle(SHIP.x, SHIP.y, 88).setStrokeStyle(5, 0x66ccff).setAlpha(0).setDepth(6);
+        this.tweens.add({ targets: this.ship, x: SHIP.x, duration: 900, ease: 'Cubic.easeOut' });
+    }
+
+    buildHud() {
+        this.starCounter = addStarCounter(this, 1180, 42, this.hangar.stars).setDepth(50);
+
+        // The leg as a flight from here to the dock. Distance, never a mastery count.
+        this.progress = this.add.container(0, 0).setVisible(false);
+        const track = this.add.graphics();
+        track.fillStyle(0x000000, 0.45).fillRoundedRect(350, 34, 580, 18, 9);
+        track.lineStyle(2, 0x7fb8ff, 0.6).strokeRoundedRect(350, 34, 580, 18, 9);
+        this.progressFill = this.add.rectangle(356, 43, 0, 8, 0x66ccff).setOrigin(0, 0.5);
+        const dock = this.add.circle(930, 43, 14, 0x0b1030).setStrokeStyle(4, 0x66ccff);
+        this.progressShip = addShip(this, 360, 43, this.hangar.equipped).setScale(0.28);
+        this.progress.add([track, this.progressFill, dock, this.progressShip]);
+
+        this.comboText = this.add.text(1240, 100, '', textStyle(30, '#ffdd44')).setOrigin(1, 0.5).setDepth(50);
+    }
 
     buildPlayfield() {
         this.panel = this.add.graphics();
-        this.panel.fillStyle(0x000022, 0.75);
-        this.panel.fillRoundedRect(PANEL.x - PANEL.width / 2, PANEL.y - PANEL.height / 2, PANEL.width, PANEL.height, 24);
-        this.panel.lineStyle(3, 0xffffff, 0.6);
-        this.panel.strokeRoundedRect(PANEL.x - PANEL.width / 2, PANEL.y - PANEL.height / 2, PANEL.width, PANEL.height, 24);
+        drawPanel(this.panel, PANEL.x - PANEL.width / 2, PANEL.y - PANEL.height / 2, PANEL.width, PANEL.height, { radius: 26 });
 
-        this.questionText = this.add.text(PANEL.x, PANEL.y - 45, '', {
-            fontSize: '80px',
-            fontFamily: 'Arial',
-            color: '#ffffff',
-            fontStyle: 'bold'
-        }).setOrigin(0.5);
+        this.questionText = this.add.text(PANEL.x, PANEL.y - 45, '', textStyle(84)).setOrigin(0.5);
 
-        this.feedbackText = this.add.text(PANEL.x, PANEL.y + PANEL.height / 2 + 45, '', {
-            fontSize: '44px',
-            fontFamily: 'Arial',
-            color: '#6fdd86',
-            fontStyle: 'bold',
-            stroke: '#000000',
-            strokeThickness: 5
-        }).setOrigin(0.5);
+        // The splitshuis: lines first so the bubbles sit on top of them.
+        const lines = this.add.graphics();
+        lines.lineStyle(5, 0x6fdd86, 0.9);
+        lines.lineBetween(SPLIT.top.x, SPLIT.top.y, SPLIT.left.x, SPLIT.left.y);
+        lines.lineBetween(SPLIT.top.x, SPLIT.top.y, SPLIT.right.x, SPLIT.right.y);
+        const bubble = (at, fill) => this.add.circle(at.x, at.y, SPLIT.radius, fill, 1).setStrokeStyle(4, 0xffffff, 0.85);
+        this.splitBubbles = { top: bubble(SPLIT.top, 0x24306e), left: bubble(SPLIT.left, 0x24306e), right: bubble(SPLIT.right, 0x3a2a6e) };
+        this.splitTop = this.add.text(SPLIT.top.x, SPLIT.top.y, '', textStyle(52)).setOrigin(0.5);
+        this.splitLeft = this.add.text(SPLIT.left.x, SPLIT.left.y, '', textStyle(48, '#ffe680')).setOrigin(0.5);
+        this.splitItems = [lines, ...Object.values(this.splitBubbles), this.splitTop, this.splitLeft];
 
-        // The leg as a flight from here to the dock. Distance, never a mastery count.
-        this.progressTrack = this.add.rectangle(640, 45, 560, 8, 0xffffff, 0.25);
-        this.progressDock = this.add.circle(920, 45, 12).setStrokeStyle(4, 0x66ccff);
-        this.progressShip = this.add.sprite(360, 45, 'ship').setScale(0.3);
+        this.feedbackText = this.add.text(PANEL.x, PANEL.y + PANEL.height / 2 + 48, '', textStyle(46, '#6fdd86')).setOrigin(0.5);
 
-        this.comboText = this.add.text(1240, 45, '', {
-            fontSize: '34px',
-            fontFamily: 'Arial',
-            color: '#ffdd44',
-            fontStyle: 'bold',
-            stroke: '#000000',
-            strokeThickness: 5
-        }).setOrigin(1, 0.5);
-
-        this.playfield = [this.panel, this.questionText, this.feedbackText];
+        this.playfield = [this.panel, this.questionText, this.feedbackText, ...this.splitItems];
         this.playfield.forEach(item => item.setVisible(false));
     }
 
     showIntro() {
         this.phase = 'intro';
-        const title = this.add.text(640, 170, this.level.title, {
-            fontSize: '72px',
-            fontFamily: 'Arial',
-            color: '#00ff00',
-            fontStyle: 'bold'
-        }).setOrigin(0.5);
-        const hello = this.add.text(640, 260, `Hallo ${this.pilotName}!`, {
-            fontSize: '44px',
-            fontFamily: 'Arial',
-            color: '#ffffff',
-            fontStyle: 'bold'
-        }).setOrigin(0.5);
-        const intro = this.add.text(640, 370, this.level.intro, {
-            fontSize: '30px',
-            fontFamily: 'Arial',
-            color: '#ffff66',
-            align: 'center',
-            lineSpacing: 8
-        }).setOrigin(0.5);
-        const button = this.addButton(640, 560, 300, 90, 'START ▶', () => this.begin(), 40, 0x33aa33, 0x55cc55);
-        this.introItems = [title, hello, intro, ...button];
+        const box = this.add.graphics();
+        drawPanel(box, 300, 110, 680, 420, { radius: 30 });
+        const title = this.add.text(640, 175, this.level.title, textStyle(64, '#7dff8a')).setOrigin(0.5);
+        const hello = this.add.text(640, 255, `Hallo ${this.pilotName}!`, textStyle(40)).setOrigin(0.5);
+        const intro = this.add.text(640, 300, this.level.intro, {
+            fontSize: '28px', fontFamily: 'Arial', color: '#ffe680', align: 'center', lineSpacing: 10,
+        }).setOrigin(0.5, 0);
+        const button = addButton(this, 640, 600, 300, 96, 'START ▶', () => this.begin(), { fontSize: 40, color: COLORS.green });
+        this.tweens.add({ targets: button, scale: 1.05, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.introItems = [box, title, hello, intro, button];
+        this.introItems.forEach(item => {
+            item.setAlpha(0);
+            this.tweens.add({ targets: item, alpha: 1, duration: 400, delay: 300 });
+        });
     }
 
     begin() {
         if (this.phase !== 'intro') return;
         this.introItems.forEach(item => item.destroy());
         this.phase = 'play';
+        sfx.whoosh();
+        this.sky.boost(4);
+        this.progress.setVisible(true);
         this.playfield.forEach(item => item.setVisible(true));
         this.spawnTarget();
         this.askNext();
+        try {
+            window.goatcounter?.count?.({ path: `start-${this.level.levelId}`, title: this.level.title, event: true });
+        } catch {
+            // Analytics never get in the way of a sum.
+        }
     }
+
+    // ------------------------------------------------------------------
+    // Question lifecycle
+    // ------------------------------------------------------------------
 
     askNext() {
         if (this.phase !== 'play') return;
@@ -224,7 +302,7 @@ export class BaseMathScene extends Phaser.Scene {
         this.question = question;
         this.clock.reset();
         this.feedbackText.setText('');
-        this.questionText.setText(question.text).setColor('#ffffff');
+        this.renderQuestion(question);
         this.updateHud();
         this.onQuestion(question);
 
@@ -232,6 +310,21 @@ export class BaseMathScene extends Phaser.Scene {
         this.game.events.once(Phaser.Core.Events.POST_RENDER, () => {
             if (this.question === question) this.clock.start();
         });
+    }
+
+    renderQuestion(question) {
+        const split = question.shape === 'split';
+        this.splitItems.forEach(item => item.setVisible(split));
+        this.questionText.setVisible(!split);
+        if (split) {
+            this.splitTop.setText(String(question.total)).setColor('#ffffff');
+            this.splitLeft.setText(String(question.left));
+            this.splitBubbles.right.setFillStyle(0x3a2a6e);
+            this.tweens.add({ targets: [this.splitTop, this.splitLeft], scale: { from: 0.4, to: 1 }, duration: 260, ease: 'Back.easeOut' });
+        } else {
+            this.questionText.setText(question.text).setColor('#ffffff');
+            this.tweens.add({ targets: this.questionText, scale: { from: 0.85, to: 1 }, duration: 220, ease: 'Back.easeOut' });
+        }
     }
 
     /** The level calls this on the first keypress or tap of an answer. */
@@ -245,101 +338,174 @@ export class BaseMathScene extends Phaser.Scene {
         this.clock.mark();
         const result = this.run.answer({ value, latencyMs: this.clock.latencyMs });
         this.question = null;
-        this.save(this.run.profile);
+
+        const firstTry = result.firstTry ?? !result.question.isRepeat;
+        const reward = applyAnswer(this.hangar, {
+            correct: result.correct, firstTry, combo: result.combo, levelId: this.level.levelId,
+        });
+        this.hangar = reward.hangar;
+        this.runStars += reward.stars;
+        if (!result.correct) this.misses += 1;
+        this.save(this.currentProfile());
 
         this.onAnswered(result);
-        if (result.correct) this.hit(result);
+        if (result.correct) this.hit(result, reward.stars);
         else this.miss(result);
         this.updateHud();
+        this.celebrateMedals(reward.medals);
 
         this.time.delayedCall(result.correct ? PAUSE_AFTER_HIT_MS : PAUSE_AFTER_MISS_MS, () => this.askNext());
     }
 
+    currentProfile() {
+        return { ...this.run.profile, hangar: this.hangar };
+    }
+
     updateHud() {
-        const { phase, mainAsked, legLength, combo } = this.run.progress;
-        const done = phase === 'end' || this.phase !== 'play' || !legLength
-            ? 1
-            : Math.max(0, mainAsked - (this.question ? 1 : 0)) / legLength;
-        this.tweens.add({ targets: this.progressShip, x: 360 + 560 * Math.min(1, done), duration: 300 });
+        const progress = this.run.progress;
+        let done;
+        if (progress.fraction !== undefined) {
+            done = progress.fraction;
+        } else {
+            const { phase, mainAsked, legLength } = progress;
+            done = phase === 'end' || this.phase !== 'play' || !legLength
+                ? 1
+                : Math.max(0, mainAsked - (this.question ? 1 : 0)) / legLength;
+        }
+        done = Math.min(1, done);
+        this.tweens.add({ targets: this.progressShip, x: 360 + 570 * done, duration: 300 });
+        this.tweens.add({ targets: this.progressFill, width: 568 * done, duration: 300 });
+
+        const combo = progress.combo;
         this.comboText.setText(combo >= 2 ? `COMBO ×${combo}` : '');
+        // The ship glows brighter as the combo builds.
+        this.tweens.add({ targets: this.glow, alpha: Math.min(0.55, combo * 0.06), duration: 250 });
     }
 
     // ------------------------------------------------------------------
     // Feedback
     // ------------------------------------------------------------------
 
-    hit(result) {
+    hit(result, stars) {
         this.feedbackText.setText(Phaser.Utils.Array.GetRandom(PRAISE)).setColor('#6fdd86').setScale(0);
-        this.tweens.add({ targets: this.feedbackText, scale: 1, duration: 250, ease: 'Back.easeOut' });
+        this.tweens.add({ targets: this.feedbackText, scale: 1, duration: 260, ease: 'Back.easeOut' });
 
+        if (result.question.shape === 'split') {
+            this.splitBubbles.right.setFillStyle(0x1f7a3a);
+        } else {
+            this.questionText.setText(result.question.text.replace('?', String(result.answer))).setColor('#7dff8a');
+        }
         if (result.combo >= 2) {
-            this.tweens.add({ targets: this.comboText, scale: 1.3, duration: 120, yoyo: true });
+            this.tweens.add({ targets: this.comboText, scale: 1.35, duration: 120, yoyo: true });
         }
 
-        const laser = this.add.rectangle(SHIP.x + 80, SHIP.y, 0, 6, 0x66ff66).setOrigin(0, 0.5);
-        this.tweens.add({
-            targets: laser,
-            width: TARGET.x - SHIP.x - 80,
-            duration: 120,
-            ease: 'Power2',
-            onComplete: () => {
-                laser.destroy();
+        const power = Math.min(10, result.combo);
+        const nose = { x: this.ship.x + NOSE_OFFSET[this.ship.shipId], y: this.ship.y };
+        const target = this.target ?? { x: TARGET.x, y: TARGET.y };
+        const laser = equippedItem(this.hangar, 'laser').id;
+        sfx.laser(laser);
+        this.tweens.add({ targets: this.ship, x: SHIP.x - 10, duration: 60, yoyo: true });
+        fireLaser(this, laser, nose, { x: target.x - 30, y: target.y }, {
+            power,
+            onHit: () => {
                 // The shake grows with the combo: the thing he is building should feel like it.
-                this.cameras.main.shake(160, Math.min(0.012, 0.003 + result.combo * 0.0008));
-                this.explodeTarget();
-            }
+                this.cameras.main.shake(170, Math.min(0.014, 0.003 + power * 0.001));
+                this.sky.boost(1.5 + power * 0.25);
+                sfx.boom(power);
+                const at = this.explodeTarget(power);
+                if (stars > 0 && at) this.flyStars(stars, at);
+            },
         });
     }
 
-    /** Show the whole fact, flicker the shield. No damage, no lost life. */
+    /** Show the whole sum, flicker the shield. No damage, no lost life, no red. */
     miss(result) {
-        this.questionText.setText(result.question.text.replace('?', String(result.answer))).setColor('#ffdd44');
+        sfx.miss();
+        if (result.question.shape === 'split') {
+            this.splitBubbles.right.setFillStyle(0x7a5a10);
+        } else {
+            this.questionText.setText(result.question.text.replace('?', String(result.answer))).setColor('#ffdd44');
+        }
         this.feedbackText.setText('KIJK GOED!').setColor('#ffdd44').setScale(1);
 
-        this.shield.setAlpha(0.9);
+        this.shield.setPosition(this.ship.x, this.ship.y).setAlpha(0.9);
         this.tweens.add({
             targets: this.shield,
             alpha: 0.15,
             duration: 110,
             yoyo: true,
             repeat: 4,
-            onComplete: () => this.shield.setAlpha(0)
+            onComplete: () => this.shield.setAlpha(0),
+        });
+    }
+
+    /** Stars pop out of the explosion and fly to the counter, one coin sound each. */
+    flyStars(count, from) {
+        const visible = Math.min(count, 6);
+        const shares = Array.from({ length: visible }, (_, i) => Math.floor(count / visible) + (i < count % visible ? 1 : 0));
+        const to = this.starCounter.target();
+
+        const plus = this.add.text(from.x, from.y - 70, `+${count}`, textStyle(40, '#ffe680')).setOrigin(0.5).setDepth(60);
+        this.tweens.add({ targets: plus, y: from.y - 130, alpha: 0, duration: 1000, ease: 'Sine.easeOut', onComplete: () => plus.destroy() });
+
+        shares.forEach((share, i) => {
+            const star = this.add.image(from.x, from.y, 'star-coin').setScale(0.2).setDepth(60);
+            const angle = (i / visible) * Math.PI * 2 - Math.PI / 2;
+            this.tweens.add({
+                targets: star,
+                x: from.x + Math.cos(angle) * 70,
+                y: from.y + Math.sin(angle) * 70,
+                scale: 0.9,
+                angle: 180,
+                duration: 280,
+                ease: 'Back.easeOut',
+                onComplete: () => this.tweens.add({
+                    targets: star,
+                    x: to.x,
+                    y: to.y,
+                    scale: 0.5,
+                    duration: 520,
+                    delay: i * 90,
+                    ease: 'Cubic.easeIn',
+                    onComplete: () => {
+                        star.destroy();
+                        sfx.coin(i);
+                        this.starCounter.bump(share);
+                    },
+                }),
+            });
+        });
+    }
+
+    celebrateMedals(ids) {
+        ids.forEach((id, i) => {
+            this.runMedals.push(id);
+            const medal = MEDALS.find(entry => entry.id === id);
+            this.time.delayedCall(600 + i * 2800, () => {
+                sfx.medal();
+                toast(this, `MEDAILLE: ${medal.name.toUpperCase()}!`, 'Kijk in de hangar wat je nu kan kopen.', { y: 640 });
+            });
         });
     }
 
     spawnTarget() {
-        this.target = this.add.image(TARGET.x + 200, TARGET.y, 'asteroid').setAlpha(0);
-        this.target.setScale(140 / this.target.width);
-        this.tweens.add({ targets: this.target, x: TARGET.x, alpha: 1, duration: 500, ease: 'Sine.easeOut' });
+        this.target = this.add.image(TARGET.x + 260, TARGET.y, 'asteroid').setAlpha(0);
+        this.target.setScale(Phaser.Math.FloatBetween(130, 160) / this.target.width);
+        this.target.setTint(Phaser.Utils.Array.GetRandom([0xffffff, 0xffe6cc, 0xd6e6ff, 0xe6ffd6]));
+        this.tweens.add({ targets: this.target, x: TARGET.x, alpha: 1, duration: 520, ease: 'Sine.easeOut' });
     }
 
-    explodeTarget() {
+    explodeTarget(power) {
         const target = this.target;
-        if (!target?.active) return;
-        const { x, y } = target;
-
-        for (let i = 0; i < 14; i++) {
-            const angle = (i / 14) * Math.PI * 2;
-            const distance = Phaser.Math.Between(90, 180);
-            const chunk = this.add.circle(x, y, Phaser.Math.Between(6, 13), Phaser.Utils.Array.GetRandom([0x808080, 0xa0a0a0, 0xff9933]));
-            this.tweens.add({
-                targets: chunk,
-                x: x + Math.cos(angle) * distance,
-                y: y + Math.sin(angle) * distance,
-                alpha: 0,
-                duration: 700,
-                ease: 'Cubic.easeOut',
-                onComplete: () => chunk.destroy()
-            });
-        }
-        const flash = this.add.circle(x, y, 45, 0xffff66, 0.85);
-        this.tweens.add({ targets: flash, scale: 3, alpha: 0, duration: 400, onComplete: () => flash.destroy() });
-
+        if (!target?.active) return null;
+        const at = { x: target.x, y: target.y };
+        explode(this, equippedItem(this.hangar, 'boom').id, at.x, at.y, { power });
         target.destroy();
         this.target = null;
-        this.time.delayedCall(350, () => {
+        this.time.delayedCall(380, () => {
             if (this.phase === 'play') this.spawnTarget();
         });
+        return at;
     }
 
     // ------------------------------------------------------------------
@@ -348,6 +514,14 @@ export class BaseMathScene extends Phaser.Scene {
 
     dock() {
         this.phase = 'dock';
+
+        // A finished level pays its bonus; leaving early never does.
+        const finish = applyFinish(this.hangar, { levelId: this.level.levelId, completed: true, misses: this.misses });
+        this.hangar = finish.hangar;
+        this.finishBonus = finish.stars;
+        this.runStars += finish.stars;
+        finish.medals.forEach(id => this.runMedals.push(id));
+
         this.finishAndSave();
         this.onDock();
         this.updateHud();
@@ -355,75 +529,113 @@ export class BaseMathScene extends Phaser.Scene {
         this.playfield.forEach(item => item.setVisible(false));
         this.comboText.setText('');
         if (this.target) {
+            this.target.leaving = true;
             this.tweens.add({ targets: this.target, alpha: 0, duration: 300 });
         }
 
-        const station = this.add.graphics({ x: 1450, y: SHIP.y });
-        station.fillStyle(0x333355, 1).fillCircle(0, 0, 60);
-        station.lineStyle(10, 0x9999bb, 1).strokeCircle(0, 0, 75);
-        station.fillStyle(0x9999bb, 1).fillRect(-150, -8, 300, 16).fillRect(-8, -150, 16, 300);
-        station.fillStyle(0x66ccff, 1).fillCircle(0, 0, 18);
-
+        // The station glides in from the right; the ship is pulled into its docking port.
+        const station = addStation(this, 1560, SHIP.y - 40, { scale: 0.8 });
+        this.sky.setSpeed(0.4);
         this.tweens.add({
             targets: station,
-            x: 1000,
-            duration: 1200,
+            x: 1085,
+            duration: 1400,
             ease: 'Sine.easeOut',
-            onComplete: () => this.tweens.add({
-                targets: this.ship,
-                x: 860,
-                duration: 1300,
-                ease: 'Sine.easeInOut',
-                onComplete: () => this.showSummary()
-            })
+            onComplete: () => station.dock(this.ship, NOSE_OFFSET[this.ship.shipId], () => {
+                sfx.coin(6);
+                this.time.delayedCall(1100, () => this.showSummary());  // a moment to see it docked
+            }),
         });
-        this.tweens.add({ targets: station, angle: 90, duration: 6000, repeat: -1 });
     }
 
     showSummary() {
         this.phase = 'done';
         const { correct, bestCombo } = this.run.progress;
 
-        this.add.text(640, 150, 'AANGEMEERD!', {
-            fontSize: '76px',
-            fontFamily: 'Arial',
-            color: '#00ff00',
-            fontStyle: 'bold'
-        }).setOrigin(0.5);
+        // Stars still in flight land anyway; the counter ends on what is saved, bonus included.
+        this.time.delayedCall(1800, () => this.starCounter.set(this.hangar.stars));
+        this.tweens.add({ targets: this.glow, alpha: 0, duration: 300 });
+
+        const box = this.add.graphics().setDepth(20);
+        drawPanel(box, 250, 70, 780, 530, { radius: 32, border: 0xffd23f, alpha: 0.94 });
+        const items = [box];
+        const add = item => {
+            item.setDepth(21);
+            items.push(item);
+            return item;
+        };
+
+        add(this.add.text(640, 128, this.level.doneTitle ?? 'AANGEMEERD!', textStyle(62, '#7dff8a')).setOrigin(0.5));
 
         const lines = [`${correct} ${correct === 1 ? 'som' : 'sommen'} juist`];
         if (bestCombo >= 2) lines.push(`Beste combo: ×${bestCombo}`);
-        lines.push('', `Tot morgen, ${this.pilotName}!`);
-        this.add.text(640, 290, lines.join('\n'), {
-            fontSize: '36px',
-            fontFamily: 'Arial',
-            color: '#ffffff',
-            align: 'center',
-            lineSpacing: 6
-        }).setOrigin(0.5, 0.25);
+        add(this.add.text(640, 205, lines.join('   ·   '), { fontSize: '28px', fontFamily: 'Arial', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5));
 
-        this.addButton(640, 640, 280, 80, 'MENU', () => this.scene.start('Start'), 36);
-        this.createFireworks();
-    }
-
-    createFireworks() {
-        [[300, 180], [640, 110], [980, 180]].forEach(([x, y], index) => {
-            this.time.delayedCall(index * 220, () => {
-                for (let i = 0; i < 18; i++) {
-                    const angle = (i / 18) * Math.PI * 2;
-                    const spark = this.add.circle(x, y, 5, Phaser.Utils.Array.GetRandom([0xff4444, 0x44ff44, 0x4488ff, 0xffff44, 0xff44ff]));
-                    this.tweens.add({
-                        targets: spark,
-                        x: x + Math.cos(angle) * Phaser.Math.Between(50, 110),
-                        y: y + Math.sin(angle) * Phaser.Math.Between(50, 110),
-                        alpha: 0,
-                        duration: 800,
-                        ease: 'Cubic.easeOut',
-                        onComplete: () => spark.destroy()
-                    });
-                }
-            });
+        // The star tally counts up, so the reward lands.
+        add(this.add.image(560, 285, 'star-coin').setScale(1.5));
+        const tally = add(this.add.text(600, 285, '+0', textStyle(58, '#ffe680')).setOrigin(0, 0.5));
+        this.tweens.addCounter({
+            from: 0,
+            to: this.runStars,
+            duration: Math.min(1600, 120 * this.runStars + 200),
+            onUpdate: tween => tally.setText(`+${Math.round(tween.getValue())}`),
+            onComplete: () => this.runStars > 0 && sfx.coin(8),
         });
+        const bonus = [];
+        if (this.finishBonus) bonus.push(this.misses === 0 ? `uitgespeeld + foutloos: +${this.finishBonus}` : `uitgespeeld: +${this.finishBonus}`);
+        if (bonus.length) add(this.add.text(640, 340, bonus.join(''), { fontSize: '22px', fontFamily: 'Arial', color: '#ffe680' }).setOrigin(0.5));
+
+        let y = 385;
+        this.runMedals.forEach(id => {
+            const medal = MEDALS.find(entry => entry.id === id);
+            add(this.add.text(640, y, `🏅 Nieuwe medaille: ${medal.name}`, { fontSize: '26px', fontFamily: 'Arial', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5));
+            y += 34;
+        });
+
+        // What next: something to buy now, or how far to the next thing.
+        const canBuy = affordable(this.hangar).length > 0;
+        const goal = nextGoal(this.hangar);
+        if (canBuy) {
+            add(this.add.text(640, y + 18, 'Je kan iets nieuws kopen in de hangar!', textStyle(26, '#7dff8a')).setOrigin(0.5));
+        } else if (goal) {
+            const missing = goal.price - this.hangar.stars;
+            add(this.add.text(640, y + 6, `Nog ${missing} ⭐ tot ${goal.name} (${SLOT_NAMES[goal.slot].toLowerCase()})`, {
+                fontSize: '24px', fontFamily: 'Arial', color: '#ffffff',
+            }).setOrigin(0.5));
+            const bar = add(this.add.graphics());
+            bar.fillStyle(0x000000, 0.5).fillRoundedRect(440, y + 28, 400, 16, 8);
+            bar.fillStyle(0xffd23f, 1).fillRoundedRect(440, y + 28, Math.max(16, 400 * (this.hangar.stars / goal.price)), 16, 8);
+        }
+
+        if (this.level.goodbye) {
+            add(this.add.text(640, 520, this.level.goodbye.replace('{name}', this.pilotName), {
+                fontSize: '28px', fontFamily: 'Arial', color: '#ffffff', fontStyle: 'bold',
+            }).setOrigin(0.5));
+        }
+
+        const buttons = [
+            ['MENU', COLORS.blue, () => this.scene.start('Start')],
+            ['HANGAR', COLORS.purple, () => this.scene.start('Hangar', { back: 'Start' })],
+        ];
+        if (this.level.replay) buttons.push(['OPNIEUW', COLORS.green, () => this.scene.restart()]);
+        const spacing = 250;
+        buttons.forEach(([label, color, onClick], i) => {
+            const x = 640 + (i - (buttons.length - 1) / 2) * spacing;
+            const button = add(addButton(this, x, 645, 220, 80, label, onClick, { fontSize: 32, color }));
+            if (label === 'HANGAR' && canBuy) {
+                this.tweens.add({ targets: button, scale: 1.08, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+            }
+        });
+
+        items.forEach((item, i) => {
+            item.setAlpha(0);
+            this.tweens.add({ targets: item, alpha: 1, duration: 300, delay: i * 40 });
+        });
+
+        [[330, 160], [640, 90], [950, 160]].forEach(([x, y2], i) => {
+            this.time.delayedCall(i * 260, () => explode(this, 'vuurwerk', x, y2));
+        });
+        this.time.delayedCall(200, () => sfx.medal());
     }
 
     // ------------------------------------------------------------------
@@ -447,57 +659,44 @@ export class BaseMathScene extends Phaser.Scene {
     finishAndSave() {
         if (!this.run || this.run.progress.finished) return;
         const { answered } = this.run.progress;
-        const profile = this.run.finish();
-        if (answered > 0) this.save(profile);
+        this.run.finish();
+        if (answered > 0) this.save(this.currentProfile());
     }
 
     /** A failed save must be visible: a data gap never passes as a clean report. */
     save(profile) {
+        if (this.offline) return;
         try {
             this.store.save(profile);
         } catch (error) {
             console.error('Saving the profile failed', error);
             if (this.saveWarning || !this.sys.isActive()) return;
-            this.saveWarning = this.add.text(640, 700, '⚠ Voortgang kon niet bewaard worden. Vraag een ouder om te kijken.', {
+            this.saveWarning = this.add.text(640, 702, '⚠ Voortgang kon niet bewaard worden. Vraag een ouder om te kijken.', {
                 fontSize: '22px',
                 fontFamily: 'Arial',
-                color: '#ffaa44'
-            }).setOrigin(0.5);
+                color: '#ffaa44',
+            }).setOrigin(0.5).setDepth(100);
         }
     }
 
     showProblem(text, error) {
         console.error(error);
         this.phase = 'problem';
-        this.add.text(640, 320, text, {
-            fontSize: '36px',
+        const box = this.add.graphics();
+        drawPanel(box, 290, 190, 700, 280, { border: 0xffaa44 });
+        this.add.text(640, 330, text, {
+            fontSize: '34px',
             fontFamily: 'Arial',
             color: '#ffffff',
             align: 'center',
-            lineSpacing: 8
+            lineSpacing: 8,
         }).setOrigin(0.5);
-        this.addButton(640, 560, 280, 80, '◀ TERUG', () => this.scene.start('Start'), 36);
+        addButton(this, 640, 560, 280, 80, '◀ TERUG', () => this.scene.start('Start'), { fontSize: 32 });
     }
 
     cleanUp() {
         this.finishAndSave();
         window.removeEventListener('pagehide', this.onPageHide);
         window.removeEventListener('pageshow', this.onPageShow);
-    }
-
-    /** Same look as the Start menu buttons. */
-    addButton(x, y, width, height, label, onClick, fontSize = 32, fill = 0x4444ff, hover = 0x6666ff) {
-        const bg = this.add.rectangle(x, y, width, height, fill, 0.85).setStrokeStyle(3, 0xffffff);
-        const text = this.add.text(x, y, label, {
-            fontSize: `${fontSize}px`,
-            fontFamily: 'Arial',
-            color: '#ffffff',
-            fontStyle: 'bold'
-        }).setOrigin(0.5);
-        bg.setInteractive({ useHandCursor: true });
-        bg.on('pointerover', () => bg.setFillStyle(hover, 0.85));
-        bg.on('pointerout', () => bg.setFillStyle(fill, 0.85));
-        bg.on('pointerdown', onClick);
-        return [bg, text];
     }
 }

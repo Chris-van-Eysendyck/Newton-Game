@@ -12,8 +12,9 @@
 
 import { INPUT_MODES, LEVELS, defaultConfig } from './config.js';
 import { STATES, LATENCY_CAP, CREDIT_CAP, CALIBRATION_DAYS, dayKey } from './mastery.js';
+import { defaultHangar, hangarProblems } from './rewards.js';
 
-export const PROFILE_VERSION = 1;
+export const PROFILE_VERSION = 2;
 export const KEY_PREFIX = 'newton.profile.';
 export const SESSIONS_CAP = 60;
 
@@ -21,7 +22,10 @@ const MODES = Object.values(INPUT_MODES);
 const STATE_VALUES = Object.values(STATES);
 
 // version n -> function turning a version n profile into version n + 1.
-const MIGRATIONS = {};
+const MIGRATIONS = {
+    // v2: the hangar (stars, ships, medals). A v1 pilot starts with an empty one.
+    1: profile => ({ ...profile, version: 2, hangar: defaultHangar() }),
+};
 
 export class ProfileError extends Error {
     /** @param {'missing'|'corrupt'|'newer-version'|'no-migration'|'exists'|'invalid-name'} code */
@@ -56,6 +60,7 @@ export function createProfile(name, now = Date.now()) {
         planets: {},
         sessions: [],
         config: defaultConfig(),
+        hangar: defaultHangar(),
     };
 }
 
@@ -120,6 +125,8 @@ export function validateProfile(profile) {
         check(isObject(config.calibrationDays) && MODES.every(mode => Array.isArray(config.calibrationDays[mode])),
             'config.calibrationDays');
     }
+
+    problems.push(...hangarProblems(profile.hangar));
 
     if (problems.length) {
         throw new ProfileError('corrupt', `Profile failed validation: ${problems.join(', ')}`);

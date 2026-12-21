@@ -66,6 +66,23 @@
 > - **Miss.** The full fact (`7 × 8 = 56`) stays on screen for 2.2 s with the child's answer
 >   underneath, and the shield flickers. There are no red flashes and no ship knock-back.
 
+> **Decided by Chris, 21/12/2026: hangar and rewards. This overrides §2, §12 and §14 where they disagree.**
+>
+> - **Level 1–4 are rebuilt** as configs over `BaseMathScene` (`DrillLevels.js`, sums in
+>   `core/drills.js`). Same sums and ranges as before, except Level 4 now starts at total 2
+>   (a total of 1 can't be split into two parts ≥ 1). A miss now shows the answer and the sum
+>   returns after 2 others; the old levels re-asked it at once and never showed the answer.
+>   Level 3/4 now have the touch numpad (they had none).
+> - **Every level uses a profile**, because that is where the stars live. No profiles: the first
+>   level played creates "Piloot". One: used silently. Several: the picker asks once per visit.
+> - **Stars**: only first-try correct answers pay; retries and misses pay nothing and never cost
+>   anything; no reward for speed. Bonuses for every 5 in a row and for finishing a level/leg.
+>   Rules in `core/rewards.js`, tested in `tests/rewards.test.js`.
+> - **Profile schema v2** adds `hangar` (stars, owned, equipped, medals, stats). v1 migrates.
+> - Everything in the hangar is cosmetic. §11's planet-based metering is not wired in yet,
+>   because the map (step 4) doesn't exist; medals are the hook for it when it does.
+> - The rules in §3 still hold: one input (the answer), no fail state, no fact grid for the child.
+
 ---
 
 ## 0. What this is
