@@ -3,9 +3,28 @@
  * Copyright (c) 2025 Christophe van Eysendyck
  * Licensed under the MIT License
  * https://github.com/Chris-van-Eysendyck/Newton-Game
- * 
- * RESPONSIVE VERSION - Main Menu
+ *
+ * Main menu: levels, the hangar, who is flying. The ship can be tapped for a loop;
+ * on the menu that is fine, during a sum it never is.
  */
+
+import { SLOT_NAMES, affordable, nextGoal } from '../core/rewards.js';
+import { peekPilot, pilotCount, resolvePilot } from './pilot.js';
+import { createStarfield, preloadSky } from './fx/starfield.js';
+import { ENGINE_OFFSET, NOSE_OFFSET, addShip, barrelRoll, preloadShips } from './fx/ships.js';
+import { attachTrail, explode, fireLaser } from './fx/weapons.js';
+import { sfx } from './fx/sfx.js';
+import { FONT, ensureFxTextures } from './fx/textures.js';
+import { COLORS, addButton, addSoundToggle, addStarCounter, drawPanel } from './ui/Button.js';
+import { defaultHangar } from '../core/rewards.js';
+
+const LEVELS = [
+    { name: 'LEVEL 1', description: 'Plus en min tot 10', scene: 'Level1', id: 'level1', color: 0x2f8cff },
+    { name: 'LEVEL 2', description: 'Plus en min tot 20', scene: 'Level2', id: 'level2', color: 0x3d5afe },
+    { name: 'LEVEL 3', description: 'Splitsen tot 10', scene: 'Level3', id: 'level3', color: 0x8a4dff },
+    { name: 'LEVEL 4', description: 'Splitsen tot 20', scene: 'Level4', id: 'level4', color: 0xb03dd9 },
+    { name: 'MAALTAFELS', description: 'De Reis: tafels oefenen', scene: 'ReisScene', id: 'reis', color: 0xf08c1a },
+];
 
 export class Start extends Phaser.Scene {
 
@@ -14,254 +33,137 @@ export class Start extends Phaser.Scene {
     }
 
     preload() {
-        this.load.image('background', 'assets/space.png');
-        this.load.image('logo', 'assets/NEWTON.png');
-        this.load.spritesheet('ship', 'assets/spaceship.png', { frameWidth: 176, frameHeight: 96 });
-        this.load.image('menuPanel', 'assets/BG_button_2.jpeg');
+        preloadSky(this);
+        preloadShips(this);
+        if (!this.textures.exists('logo')) this.load.image('logo', 'assets/NEWTON.png');
     }
 
     create() {
-        const { width, height } = this.scale;
-        const centerX = width / 2;
-        const centerY = height / 2;
+        ensureFxTextures(this);
+        this.sky = createStarfield(this, { planet: { x: 150, y: 80 } });
 
-        // Background
-        this.background = this.add.tileSprite(centerX, centerY, width, height, 'background');
+        // The logo's letters sit between y 209 and 455 of an 813 px square: centre on them.
+        const logo = this.add.image(640, 92, 'logo').setOrigin(0.5, 332 / 813).setScale(0.58);
+        this.tweens.add({ targets: logo, y: 82, duration: 1600, ease: 'Sine.inOut', yoyo: true, loop: -1 });
 
-        // Logo - responsive position and scale
-        const logoScale = Math.min(width / 1280, height / 720);
-        const logo = this.add.image(centerX, height * 0.15, 'logo');
-        logo.setScale(logoScale);
+        // Who is flying. Nobody chosen yet with several pilots: the picker comes on the first level.
+        const pilot = resolvePilot(this.registry, { create: false });
+        const profile = pilot.status === 'ok' ? peekPilot(this.registry) : null;
+        const hangar = profile?.hangar ?? defaultHangar();
+        this.buildPilotBadge(profile, pilot.status);
 
-        this.anims.create({
-            key: 'fly',
-            frames: this.anims.generateFrameNumbers('ship', { start: 0, end: 2 }),
-            frameRate: 15,
-            repeat: -1
+        this.buildShip(hangar);
+        this.buildLevels(hangar);
+
+        // Hangar
+        const canBuy = profile && affordable(hangar).length > 0;
+        const hangarButton = addButton(this, 1130, 205, 210, 84, '🚀 HANGAR', () => this.go('Hangar', true), {
+            fontSize: 28, color: COLORS.purple,
+            sub: canBuy ? 'iets nieuws te koop!' : profile ? this.goalLine(hangar) : 'skins en sterren',
         });
+        if (canBuy) this.tweens.add({ targets: hangarButton, scale: 1.07, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
 
-        const ship = this.add.sprite(centerX, centerY, 'ship');
-        ship.play('fly');
-        ship.setScale(logoScale);
+        // Footer
+        this.add.text(640, 668, 'Feedback? ravendatainsight@gmail.com', {
+            fontSize: '18px', fontFamily: 'Arial', color: '#6f86b8',
+        }).setOrigin(0.5)
+            .setInteractive({ useHandCursor: true })
+            .on('pointerdown', () => { window.location.href = 'mailto:ravendatainsight@gmail.com?subject=Newton Game Feedback'; });
 
-        this.tweens.add({
-            targets: logo,
-            y: height * 0.15 - 20,
-            duration: 1500,
-            ease: 'Sine.inOut',
-            yoyo: true,
-            loop: -1
-        });
-
-        // Title text - responsive font size
-        const titleFontSize = Math.min(48, width / 15);
-        const titleText = this.add.text(centerX, height * 0.28, 'KIES JE LEVEL', {
-            fontSize: `${titleFontSize}px`,
-            fontFamily: 'Arial',
-            color: '#00ff00',
-            fontStyle: 'bold'
-        }).setOrigin(0.5);
-
-        // -------------------------------------------------------------
-        // LEVEL SELECTION BUTTONS - RESPONSIVE GRID
-        // -------------------------------------------------------------
-        const levels = [
-            { 
-                number: 1, 
-                name: 'LEVEL 1',
-                description: 'Plus en Min (0-10)',
-                scene: 'Level1',
-                available: true
-            },
-            { 
-                number: 2, 
-                name: 'LEVEL 2',
-                description: 'Plus en Min (0-20)',
-                scene: 'Level2',
-                available: true
-            },
-            { 
-                number: 3, 
-                name: 'LEVEL 3',
-                description: 'Splitsen kan ik! (1-10)',
-                scene: 'Level3',
-                available: true
-            },
-            { 
-                number: 4, 
-                name: 'LEVEL 4',
-                description: 'Splitsen kan ik! (1-20)',
-                scene: 'Level4',
-                available: true
-            },
-            {
-                number: 5,
-                name: 'MAALTAFELS',
-                description: 'Nieuw: tafels oefenen',
-                scene: 'ProfilePicker',
-                direct: true,  // a menu, not a flight: skip HyperJump
-                available: true
-            }
-        ];
-
-        // Responsive grid layout
-        const isMobile = width < 768;
-        const cols = isMobile ? 1 : 2;  // 1 column on mobile, 2 on desktop
-        const buttonWidth = isMobile ? width * 0.8 : width * 0.35;
-        const buttonHeight = Math.min(height * 0.12, 100);
-        const buttonFontSize = Math.min(38, width / 20);
-        const descFontSize = Math.min(16, width / 40);
-        
-        const startY = height * 0.42;
-        const spacingY = buttonHeight + (height * 0.05);
-
-        levels.forEach((level, i) => {
-            const col = i % cols;
-            const row = Math.floor(i / cols);
-            
-            // An odd last button sits alone on its row: centre it
-            const alone = col === 0 && i === levels.length - 1;
-            const xPos = isMobile || alone ? centerX : (col === 0 ? width * 0.3 : width * 0.7);
-            const yPos = startY + row * spacingY;
-            
-            // Button background
-            const buttonBg = this.add.rectangle(
-                xPos, 
-                yPos, 
-                buttonWidth, 
-                buttonHeight, 
-                level.available ? 0x4444ff : 0x333333, 
-                0.8
-            );
-            buttonBg.setStrokeStyle(3, level.available ? 0xffffff : 0x666666);
-            
-            if (level.available) {
-                buttonBg.setInteractive({ useHandCursor: true });
-                
-                buttonBg.on('pointerover', function() {
-                    this.setFillStyle(0x6666ff);
-                });
-                
-                buttonBg.on('pointerout', function() {
-                    this.setFillStyle(0x4444ff);
-                });
-                
-                buttonBg.on('pointerdown', () => {
-                    // Visual feedback
-                    this.tweens.add({
-                        targets: buttonBg,
-                        scaleX: 0.95,
-                        scaleY: 0.95,
-                        duration: 100,
-                        yoyo: true,
-                        onComplete: () => {
-                            if (level.direct) this.scene.start(level.scene);
-                            else this.startLevel(level.scene);
-                        }
-                    });
-                });
-            }
-            
-            // Level name
-            const levelText = this.add.text(xPos, yPos - buttonHeight * 0.15, level.name, {
-                fontSize: `${buttonFontSize}px`,
-                fontFamily: 'Arial',
-                color: level.available ? '#ffffff' : '#666666',
-                fontStyle: 'bold',
-                align: 'center'
-            }).setOrigin(0.5);
-
-            // Description text
-            this.add.text(xPos, yPos + buttonHeight * 0.15, level.description, {
-                fontSize: `${descFontSize}px`,
-                fontFamily: 'Arial',
-                color: level.available ? '#ffff00' : '#444444',
-                fontStyle: 'italic',
-                align: 'center',
-                wordWrap: { width: buttonWidth * 0.9 }
-            }).setOrigin(0.5);
-
-            // Icon
-            const iconY = yPos - buttonHeight * 0.5;
-            if (!level.available) {
-                this.add.text(xPos, iconY, '🔒', {
-                    fontSize: `${buttonFontSize * 0.8}px`
-                }).setOrigin(0.5);
-            } else {
-                this.add.text(xPos, iconY, '⭐', {
-                    fontSize: `${buttonFontSize * 0.8}px`
-                }).setOrigin(0.5);
-            }
-        });
-
-        // -------------------------------------------------------------
-        // CONTACT / FEEDBACK SECTION - Responsive
-        // -------------------------------------------------------------
-        const feedbackY = height * 0.88;
-        const feedbackFontSize = Math.min(18, width / 40);
-        const emailFontSize = Math.min(20, width / 35);
-        
-        this.add.text(centerX, feedbackY, 'Feedback? Contacteer ons:', {
-            fontSize: `${feedbackFontSize}px`,
-            fontFamily: 'Arial',
-            color: '#888888',
-            fontStyle: 'italic'
-        }).setOrigin(0.5);
-        
-        const emailText = this.add.text(centerX, feedbackY + height * 0.04, 'ravendatainsight@gmail.com', {
-            fontSize: `${emailFontSize}px`,
-            fontFamily: 'Arial',
-            color: '#00aaff',
-            fontStyle: 'bold'
-        })
-        .setOrigin(0.5)
-        .setInteractive({ useHandCursor: true })
-        .on('pointerover', function() {
-            this.setStyle({ color: '#66ddff' });
-        })
-        .on('pointerout', function() {
-            this.setStyle({ color: '#00aaff' });
-        })
-        .on('pointerdown', () => {
-            window.location.href = 'mailto:ravendatainsight@gmail.com?subject=Newton Game Feedback';
-        });
-
+        addSoundToggle(this, 1180, 690);
         // Parent screen: reachable from the start screen, deliberately not prominent
-        this.add.text(width - 20, height - 16, '⚙', {
-            fontSize: `${Math.min(34, width / 36)}px`,
-            fontFamily: 'Arial',
-            color: '#666666'
-        })
-        .setOrigin(1)
-        .setInteractive({ useHandCursor: true })
-        .on('pointerdown', () => this.scene.start('ParentConfig'));
-
-        // Handle resize
-        this.scale.on('resize', this.handleResize, this);
+        this.add.text(1262, 704, '⚙', { fontSize: '30px', fontFamily: 'Arial', color: '#666666' })
+            .setOrigin(1)
+            .setInteractive({ useHandCursor: true })
+            .on('pointerdown', () => this.scene.start('ParentConfig'));
     }
 
-    handleResize(gameSize) {
-        const { width, height } = gameSize;
-        const centerX = width / 2;
-        const centerY = height / 2;
+    update(time, delta) {
+        this.sky.update(delta);
+        if (this.ship && !this.ship.rolling && !this.ship.flying) this.ship.y = 205 + Math.sin(time / 600) * 10;
+    }
 
-        if (this.background) {
-            this.background.setPosition(centerX, centerY);
-            this.background.setSize(width, height);
+    goalLine(hangar) {
+        const goal = nextGoal(hangar);
+        return goal ? `nog ${goal.price - hangar.stars} ⭐ tot ${goal.name}` : 'alles gekocht!';
+    }
+
+    buildPilotBadge(profile, status) {
+        const g = this.add.graphics();
+        drawPanel(g, 20, 168, 250, 76, { radius: 18 });
+        const name = profile?.name ?? (status === 'pick' ? 'Wie speelt er?' : 'Piloot');
+        this.add.text(40, 190, '👤', { fontSize: '26px' }).setOrigin(0, 0.5);
+        this.add.text(78, 190, name, { fontSize: '24px', fontFamily: FONT, fontStyle: 'bold', color: '#ffffff' }).setOrigin(0, 0.5);
+        if (profile) addStarCounter(this, 120, 224, profile.hangar.stars, { scale: 0.6 });
+
+        if (pilotCount() > 1) {
+            const swap = addButton(this, 220, 224, 84, 36, 'wissel', () => {
+                this.registry.remove('activeProfile');
+                this.scene.start('ProfilePicker', { next: 'Start', direct: true });
+            }, { fontSize: 16, color: COLORS.grey, radius: 10 });
+            swap.setDepth(2);
         }
     }
 
-    update() {
-        this.background.tilePositionX += 2;
+    buildShip(hangar) {
+        this.ship = addShip(this, 360, 205, hangar.equipped).setScale(0.9).setDepth(5);
+        this.trail = attachTrail(this, this.ship, hangar.equipped.trail, ENGINE_OFFSET[this.ship.shipId], 0.9);
+        this.ship.setInteractive({ useHandCursor: true });
+        this.ship.on('pointerdown', () => {
+            sfx.whoosh();
+            barrelRoll(this, this.ship);
+            // A shot at a passing rock: just for fun, on the menu.
+            const from = { x: this.ship.x + NOSE_OFFSET[this.ship.shipId] * 0.9, y: this.ship.y };
+            const to = { x: from.x + 330, y: this.ship.y };
+            this.time.delayedCall(450, () => {
+                sfx.laser(hangar.equipped.laser);
+                fireLaser(this, hangar.equipped.laser, from, to, {
+                    power: 3,
+                    onHit: () => explode(this, hangar.equipped.boom, to.x, to.y, { power: 3 }),
+                });
+            });
+        });
+        this.tweens.add({ targets: this.ship, x: { from: -150, to: 360 }, duration: 1100, ease: 'Cubic.easeOut' });
     }
 
-    startLevel(sceneName) {
-        console.log(`Starting ${sceneName}`);
-        
-        // Store the target level in registry
-        this.registry.set('targetLevel', sceneName);
-        
-        // Transition through HyperJump scene first
+    buildLevels(hangar) {
+        const completed = hangar.stats.completed;
+        const width = 380;
+        const height = 104;
+        LEVELS.forEach((level, i) => {
+            const last = i === LEVELS.length - 1;
+            const x = last ? 640 : (i % 2 === 0 ? 430 : 850);
+            const y = 330 + Math.floor(i / 2) * 120;
+            const button = addButton(this, x, y, last ? 460 : width, height, level.name, () => this.go(level.scene), {
+                fontSize: 34, color: level.color, sub: level.description, radius: 22,
+            });
+            const done = completed[level.id] ?? 0;
+            if (done > 0) {
+                const badge = this.add.text(x + (last ? 230 : width / 2) - 14, y - height / 2 + 8, `✔ ${done}×`, {
+                    fontSize: '18px', fontFamily: 'Arial', color: '#7dff8a', fontStyle: 'bold', stroke: '#000000', strokeThickness: 3,
+                }).setOrigin(1, 0);
+                badge.setDepth(2);
+            }
+            button.setAlpha(0);
+            this.tweens.add({ targets: button, alpha: 1, y: { from: y + 30, to: y }, duration: 400, delay: 150 + i * 70, ease: 'Back.easeOut' });
+        });
+    }
+
+    /**
+     * Every level needs a pilot (that is where the stars go). Several pilots and none chosen:
+     * ask first, then carry on to where the child was going.
+     */
+    go(sceneKey, direct = false) {
+        const pilot = resolvePilot(this.registry);
+        if (pilot.status === 'pick') {
+            this.scene.start('ProfilePicker', { next: sceneKey, direct });
+            return;
+        }
+        if (direct) {
+            this.scene.start(sceneKey);
+            return;
+        }
+        this.registry.set('targetLevel', sceneKey);
         this.scene.start('HyperJump');
     }
 }

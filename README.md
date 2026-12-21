@@ -8,11 +8,26 @@ A first maths & logic game for 5–7 year olds, or whoever wants to learn. Enjoy
 
 | Level | Content |
 | :-- | :-- |
-| 1 | Plus en min (0–10), touch numpad |
+| 1 | Plus en min (0–10) |
 | 2 | Plus en min (0–20) |
-| 3 | Splitsen (1–10) |
-| 4 | Splitsen (1–20) |
-| Maaltafels | De Reis: typed tafels practice with a mastery engine, per profile (in progress) |
+| 3 | Splitsen (5–10), as a splitshuis |
+| 4 | Splitsen (2–20), as a splitshuis |
+| Maaltafels | De Reis: typed tafels practice with a mastery engine (in progress) |
+
+Every level runs on the same scene (`BaseMathScene`), with the on-screen numpad and the keyboard.
+A miss shows the right answer, and the sum comes back two sums later.
+
+## Hangar and stars
+
+Each pilot (profile) has a hangar. **Stars** come only from sums answered right on the first
+try, plus a bonus for every 5 in a row and for finishing a level. A sum that comes back after a
+miss earns nothing, so guessing doesn't pay, and a miss never costs stars. Stars buy cosmetics:
+7 ships, 8 paints, 6 lasers, 6 engine trails and 6 explosions. Some items also need a
+**medal** (e.g. 10 in a row, every level finished, 5 Reis legs). Prices, medals and payouts
+are in `src/core/rewards.js`.
+
+With no profiles, the first level played creates one called "Piloot". With several profiles,
+"Wie speelt er?" asks once per visit.
 
 ## Run locally
 
@@ -39,9 +54,13 @@ Opening `index.html` directly from disk will not work, because browsers block ES
 ```
 index.html        entry point
 src/main.js       Phaser config and scene list
-src/core/         maaltafels engine: pure JS, no Phaser, tested under node
-src/scenes/       Start, HyperJump, Level1–4, ProfilePicker, ParentConfig,
-                  BaseMathScene + ReisScene (maaltafels)
+src/core/         rules: pure JS, no Phaser, tested under node
+                  (maaltafels engine, drills.js for level 1–4, rewards.js for the hangar)
+src/scenes/       Start, HyperJump, Hangar, ProfilePicker, ParentConfig,
+                  BaseMathScene → NumpadMathScene → DrillLevels (Level1–4) and ReisScene
+src/scenes/fx/    ships, lasers, explosions, trails, starfield, sound: all drawn or
+                  synthesised at runtime, no extra asset files
+src/scenes/ui/    buttons, star counter, numpad
 tests/            node tests for src/core
 docs/             maaltafels design handover
 assets/           images

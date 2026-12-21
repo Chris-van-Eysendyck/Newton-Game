@@ -8,10 +8,8 @@
 
 import { Start } from './scenes/Start.js';
 import { HyperJump } from './scenes/HyperJump.js';   
-import { Level1 } from './scenes/Level1.js'; 
-import { Level2 } from './scenes/Level2.js';
-import { Level3 } from './scenes/Level3.js';
-import { Level4 } from './scenes/Level4.js';
+import { Level1, Level2, Level3, Level4 } from './scenes/DrillLevels.js';
+import { Hangar } from './scenes/Hangar.js';
 import { ProfilePicker } from './scenes/ProfilePicker.js';
 import { ParentConfig } from './scenes/ParentConfig.js';
 import { ReisScene } from './scenes/ReisScene.js';
@@ -39,14 +37,16 @@ const config = {
     scene: [
         Start,       // Main menu
         HyperJump,  // Lightspeed transition
-        Level1,    // The actual game level
-        Level2,   // Level2 obv
-        Level3,  // Level3 ...ad nauseam
-        Level4,  // Level4 ...ad infinitum
-        ProfilePicker,  // Wie speelt er? (maaltafels)
+        Level1,    // Plus en min tot 10
+        Level2,   // Plus en min tot 20
+        Level3,  // Splitsen tot 10
+        Level4,  // Splitsen tot 20
+        Hangar,         // Stars, ships, skins, medals
+        ProfilePicker,  // Wie speelt er?
         ParentConfig,   // Ouderscherm
         ReisScene       // De Reis (maaltafels, typed)
     ]
 };
 
-new Phaser.Game(config);
+// A handle for debugging in the browser console and for the screenshot checks.
+window.newton = new Phaser.Game(config);

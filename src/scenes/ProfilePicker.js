@@ -4,11 +4,16 @@
  * Licensed under the MIT License
  * https://github.com/Chris-van-Eysendyck/Newton-Game
  *
- * "Wie speelt er?" Shown when a child enters the maaltafels. Kids only pick;
- * profiles are created on the parent screen.
+ * "Wie speelt er?" Shown when there are several pilots and none is chosen yet, or when a
+ * child taps "wissel" on the start screen. Kids only pick; profiles are created on the
+ * parent screen.
  */
 
 import { openProfileStore } from '../storage.js';
+import { createStarfield, preloadSky } from './fx/starfield.js';
+import { addShip, preloadShips } from './fx/ships.js';
+import { FONT, ensureFxTextures } from './fx/textures.js';
+import { COLORS, addButton } from './ui/Button.js';
 
 const MAX_BUTTONS = 8;
 
@@ -19,31 +24,33 @@ export class ProfilePicker extends Phaser.Scene {
     }
 
     preload() {
-        if (!this.textures.exists('background')) {
-            this.load.image('background', 'assets/space.png');
-        }
+        preloadSky(this);
+        preloadShips(this);
     }
 
-    /** @param {{ next?: string }} data  scene to fly to once a pilot is chosen */
+    /**
+     * @param {{ next?: string, direct?: boolean }} data  scene to go to once a pilot is chosen;
+     *   direct: start it straight away instead of flying there through HyperJump
+     */
     create(data) {
         const { width, height } = this.scale;
-        this.next = data?.next ?? 'ReisScene';
-        this.choices = [];
+        this.next = data?.next ?? 'Start';
+        this.direct = data?.direct ?? false;
 
-        this.background = this.add.tileSprite(width / 2, height / 2, width, height, 'background');
+        ensureFxTextures(this);
+        this.sky = createStarfield(this, { planet: { x: 1120, y: 620 } });
 
-        this.title = this.add.text(width / 2, height * 0.15, 'WIE SPEELT ER?', {
-            fontSize: '48px',
-            fontFamily: 'Arial',
-            color: '#00ff00',
-            fontStyle: 'bold'
+        this.add.text(width / 2, 90, 'WIE SPEELT ER?', {
+            fontSize: '54px', fontFamily: FONT, fontStyle: 'bold', color: '#7dff8a', stroke: '#000000', strokeThickness: 7,
         }).setOrigin(0.5);
 
-        this.addButton(width * 0.1, height * 0.9, 180, 60, '◀ TERUG', () => this.scene.start('Start'));
+        addButton(this, 110, 660, 180, 64, '◀ TERUG', () => this.scene.start('Start'), { fontSize: 26, color: COLORS.red });
 
         let entries;
+        let store;
         try {
-            entries = openProfileStore().list();
+            store = openProfileStore();
+            entries = store.list();
         } catch (error) {
             console.error('Profiles unavailable', error);
             this.message('Profielen kunnen op dit toestel\nniet geladen worden.');
@@ -63,28 +70,48 @@ export class ProfilePicker extends Phaser.Scene {
         entries.slice(0, MAX_BUTTONS).forEach((entry, i) => {
             const alone = i === entries.length - 1 && i % 2 === 0;
             const x = alone ? width / 2 : (i % 2 === 0 ? width * 0.3 : width * 0.7);
-            const y = height * 0.32 + Math.floor(i / 2) * 100;
+            const y = 220 + Math.floor(i / 2) * 115;
             // A broken profile stays visible so the gap is noticed, but it cannot be played.
+            let profile = null;
+            if (entry.ok) {
+                try {
+                    profile = store.load(entry.slug);
+                } catch {
+                    profile = null;
+                }
+            }
             const label = entry.ok ? entry.name : `${entry.slug} ⚠`;
-            const onClick = entry.ok ? () => this.choose(entry) : null;
-            this.choices.push(...this.addButton(x, y, 440, 80, label, onClick));
+            const button = addButton(this, x, y, 440, 96, label, entry.ok ? () => this.choose(entry) : null, {
+                fontSize: 34,
+                color: entry.ok ? COLORS.blue : COLORS.grey,
+                sub: profile ? `⭐ ${profile.hangar.stars}` : 'beschadigd',
+            });
+            if (!entry.ok) button.setEnabled(false);
+            if (profile) {
+                const ship = addShip(this, x - 160, y, profile.hangar.equipped).setScale(0.42);
+                ship.anims?.stop?.();
+            }
         });
 
         if (entries.some(entry => !entry.ok)) {
-            this.choices.push(this.add.text(width / 2, height * 0.8, '⚠ = profiel beschadigd, bekijk het ouderscherm', {
+            this.add.text(width / 2, height * 0.86, '⚠ = profiel beschadigd, bekijk het ouderscherm', {
                 fontSize: '20px',
                 fontFamily: 'Arial',
-                color: '#ffaa44'
-            }).setOrigin(0.5));
+                color: '#ffaa44',
+            }).setOrigin(0.5);
         }
     }
 
-    update() {
-        this.background.tilePositionX += 2;
+    update(time, delta) {
+        this.sky?.update(delta);
     }
 
     choose(entry) {
         this.registry.set('activeProfile', entry.slug);
+        if (this.direct) {
+            this.scene.start(this.next);
+            return;
+        }
         this.registry.set('targetLevel', this.next);
         this.scene.start('HyperJump');
     }
@@ -97,27 +124,5 @@ export class ProfilePicker extends Phaser.Scene {
             color: '#ffffff',
             align: 'center'
         }).setOrigin(0.5);
-    }
-
-    /** Same look as the Start menu buttons. A null onClick draws a disabled button. */
-    addButton(x, y, buttonWidth, buttonHeight, label, onClick) {
-        const enabled = typeof onClick === 'function';
-        const bg = this.add.rectangle(x, y, buttonWidth, buttonHeight, enabled ? 0x4444ff : 0x333333, 0.8);
-        bg.setStrokeStyle(3, enabled ? 0xffffff : 0x666666);
-
-        const text = this.add.text(x, y, label, {
-            fontSize: '32px',
-            fontFamily: 'Arial',
-            color: enabled ? '#ffffff' : '#888888',
-            fontStyle: 'bold'
-        }).setOrigin(0.5);
-
-        if (enabled) {
-            bg.setInteractive({ useHandCursor: true });
-            bg.on('pointerover', () => bg.setFillStyle(0x6666ff));
-            bg.on('pointerout', () => bg.setFillStyle(0x4444ff));
-            bg.on('pointerdown', onClick);
-        }
-        return [bg, text];
     }
 }
