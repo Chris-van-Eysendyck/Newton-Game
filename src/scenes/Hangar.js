@@ -239,44 +239,82 @@ export class Hangar extends Phaser.Scene {
         const colors = ICON_COLORS[item.slot][item.id] ?? [0xffffff];
         const pick = i => colors[i % colors.length];
 
+        const bar = (color, x, y, width, height) => {
+            g.fillStyle(color, 0.45).fillRect(x, y - height, width, height * 2);
+            g.fillStyle(0xffffff, 1).fillRect(x + 3, y - height / 3, width - 6, (height * 2) / 3);
+        };
+        const ray = (color, angle, inner, outer, thick = 3) => g.lineStyle(thick, color, 1).lineBetween(
+            Math.cos(angle) * inner, Math.sin(angle) * inner * 0.8, Math.cos(angle) * outer, Math.sin(angle) * outer * 0.8);
+        const shard = (color, x, y, size, turn) => g.fillStyle(color, 1).fillPoints(starPoints(x, y, size, size / 2, 2, turn), true);
+
         if (item.slot === 'laser') {
-            if (item.id === 'plasma') {
-                [-40, 0, 40].forEach((x, i) => { g.fillStyle(pick(i), 0.4).fillCircle(x, 0, 14); g.fillStyle(0xffffff, 1).fillCircle(x, 0, 6); });
+            if (item.id === 'straal') {
+                [-62, 14].forEach(x => bar(pick(0), x, 0, 48, 7));
+            } else if (item.id === 'dubbel') {
+                [[-64, -10], [-42, 10], [8, -10], [30, 10]].forEach(([x, y]) => bar(pick(0), x, y, 36, 6));
+            } else if (item.id === 'plasma') {
+                [-40, 0, 40].forEach(x => { g.fillStyle(pick(0), 0.4).fillCircle(x, 0, 14); g.fillStyle(0xffffff, 1).fillCircle(x, 0, 6); });
             } else if (item.id === 'sterren') {
-                [-44, 0, 44].forEach((x, i) => g.fillStyle(pick(i), 1).fillPoints(starPoints(x, 0, 16, 7), true));
+                [[-20, -9], [30, 9]].forEach(([x, y]) => {
+                    [1, 2, 3].forEach(i => g.fillStyle(0x8a8f9c, 0.55 - i * 0.12).fillCircle(x - i * 14, y, 5 + i));
+                    g.fillStyle(pick(0), 0.6).fillEllipse(x, y, 30, 15);
+                    g.fillStyle(0xffffff, 1).fillEllipse(x + 3, y, 14, 7);
+                });
             } else if (item.id === 'bliksem') {
                 const points = [-70, -45, -20, 5, 30, 55, 70].map((x, i) => ({ x, y: i % 2 ? -12 : 12 }));
                 g.lineStyle(9, pick(0), 0.4).strokePoints(points);
                 g.lineStyle(3, 0xffffff, 1).strokePoints(points);
-            } else if (item.id === 'dubbel') {
-                [-10, 10].forEach(y => { g.fillStyle(pick(0), 0.45).fillRect(-70, y - 6, 140, 12); g.fillStyle(0xffffff, 1).fillRect(-70, y - 2, 140, 4); });
             } else {
-                colors.forEach((color, i) => {
-                    const y = (i - (colors.length - 1) / 2) * 5;
-                    g.fillStyle(color, colors.length > 1 ? 1 : 0.45).fillRect(-70, y - (colors.length > 1 ? 2 : 8), 140, colors.length > 1 ? 4 : 16);
-                });
-                if (colors.length === 1) g.fillStyle(0xffffff, 1).fillRect(-70, -3, 140, 6);
+                bar(pick(0), -68, 0, 136, 12);
+                [-30, 4, 38].forEach(x => g.lineStyle(3, 0x9fc4ff, 1).strokeEllipse(x, 0, 11, 38));
             }
         } else if (item.slot === 'trail') {
+            if (item.id === 'regenboog') {
+                [-14, -7, 0, 7, 14].forEach((y, i) => g.lineStyle(3, pick(i), 1).lineBetween(-66 + (i % 2) * 22, y, 66 - (i % 3) * 16, y));
+                return g;
+            }
             for (let i = 0; i < 7; i++) {
                 const x = 60 - i * 20;
                 const size = 12 - i * 1.3;
                 const alpha = 1 - i * 0.12;
-                if (item.id === 'bellen') g.lineStyle(3, pick(i), alpha).strokeCircle(x, Math.sin(i) * 8, size);
-                else if (item.id === 'sterretjes' || item.id === 'ijs') g.fillStyle(pick(i), alpha).fillPoints(starPoints(x, Math.sin(i * 1.7) * 8, size, size / 2.3), true);
+                const y = Math.sin(i * 1.7) * 9;
+                if (item.id === 'bellen') g.lineStyle(3, pick(i), alpha).strokeEllipse(x, 0, 9, 14 + i * 5);
+                else if (item.id === 'ijs') shard(pick(i), x, y, size + 2, i);
+                else if (item.id === 'sterretjes') g.lineStyle(3, pick(i), alpha).lineBetween(x - 10, y * 1.6, x + 8, y * 0.8);
                 else g.fillStyle(pick(i), alpha).fillCircle(x, 0, size);
             }
         } else if (item.slot === 'boom') {
-            for (let i = 0; i < 10; i++) {
-                const angle = (i / 10) * Math.PI * 2;
-                const x = Math.cos(angle) * 38;
-                const y = Math.sin(angle) * 30;
-                if (item.id === 'confetti' || item.id === 'pixels') g.fillStyle(pick(i), 1).fillRect(x - 6, y - 6, 12, 12);
-                else if (item.id === 'sterren') g.fillStyle(pick(i), 1).fillPoints(starPoints(x, y, 10, 4.5), true);
-                else g.fillStyle(pick(i), 1).fillCircle(x, y, i % 2 ? 6 : 9);
+            if (item.id === 'ringen') {
+                g.lineStyle(4, pick(0), 1).strokeCircle(0, 0, 26);
+                g.lineStyle(4, pick(1), 1).strokeEllipse(0, 0, 100, 18);
+                g.fillStyle(0xffffff, 1).fillCircle(0, 0, 10);
+            } else if (item.id === 'sterren') {
+                for (let i = 0; i < 16; i++) ray(pick(i), (i / 16) * Math.PI * 2, 14, i % 2 ? 40 : 58);
+                g.fillStyle(0xaad4ff, 0.5).fillCircle(0, 0, 20);
+                g.fillStyle(0xffffff, 1).fillCircle(0, 0, 11);
+            } else if (item.id === 'vuurwerk') {
+                [[-34, 8, 14], [-8, -10, 18], [26, 6, 22], [40, -16, 10]].forEach(([x, y, r]) => {
+                    g.fillStyle(pick(2), 0.8).fillCircle(x, y, r);
+                    g.fillStyle(pick(0), 1).fillCircle(x, y, r * 0.55);
+                    g.fillStyle(0xffffff, 1).fillCircle(x, y, r * 0.22);
+                });
+            } else if (item.id === 'pixels') {
+                for (let i = 0; i < 34; i++) {
+                    const x = -34 + ((i * 29) % 70);
+                    const y = 26 - ((i * 17) % 52);
+                    const size = 3 + ((y + 26) / 12);
+                    g.fillStyle(pick(i), 1).fillRect(x, y, size, size);
+                }
+            } else {
+                for (let i = 0; i < 10; i++) {
+                    const angle = (i / 10) * Math.PI * 2;
+                    const x = Math.cos(angle) * 42;
+                    const y = Math.sin(angle) * 30;
+                    if (item.id === 'confetti') shard(pick(i), x, y, i % 2 ? 9 : 13, i);
+                    else g.fillStyle(pick(i), 1).fillCircle(x, y, i % 2 ? 6 : 9);
+                }
+                g.fillStyle(item.id === 'confetti' ? pick(3) : pick(0), 1).fillCircle(0, 0, 14);
             }
-            if (item.id === 'ringen') colors.forEach((color, i) => g.lineStyle(4, color, 1).strokeCircle(0, 0, 12 + i * 10));
-            else g.fillStyle(pick(0), 1).fillCircle(0, 0, 14);
         }
         return g;
     }
@@ -336,7 +374,7 @@ export class Hangar extends Phaser.Scene {
                 this.commit(buyItem(this.hangar, slot, id));
                 this.starCounter.set(this.hangar.stars);
                 sfx.buy();
-                explode(this, 'confetti', SHIP_AT.x, SHIP_AT.y - 40, { power: 6 });
+                explode(this, 'ringen', SHIP_AT.x, SHIP_AT.y - 40, { power: 6 });
                 toast(this, `${item.name.toUpperCase()} GEKOCHT!`, 'Het zit al op je schip.', { y: 630 });
             } else if (this.actionStatus === 'owned') {
                 this.commit(equipItem(this.hangar, slot, id));

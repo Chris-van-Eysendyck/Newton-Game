@@ -50,17 +50,18 @@ export const MEDALS = Object.freeze([
 const item = (slot, id, name, price, extra = {}) => Object.freeze({ slot, id, name, price, ...extra });
 
 /**
- * The catalogue. Price 0 = owned from the start. `medal` = also needs that medal.
+ * The catalogue. A saved hangar holds `slot:id`, so ids never change, even when a name or a look does.
+ * Price 0 = owned from the start. `medal` = also needs that medal.
  * Prices are tuned so a first level (10 first-try sums + finish bonus = 15 stars) buys the first thing.
  */
 export const CATALOGUE = Object.freeze([
     item('ship', 'newton', 'Newton', 0),
-    item('ship', 'raket', 'Raket', 40),
-    item('ship', 'schotel', 'Schotel', 80),
-    item('ship', 'bij', 'Bij', 120),
-    item('ship', 'pijl', 'Pijl', 180),
-    item('ship', 'walvis', 'Walvis', 150, { medal: 'combo-10' }),
-    item('ship', 'kristal', 'Kristal', 250, { medal: 'reiziger' }),
+    item('ship', 'raket', 'Valk', 40),
+    item('ship', 'schotel', 'Kanonboot', 80),
+    item('ship', 'bij', 'Horzel', 120),
+    item('ship', 'pijl', 'Dolk', 180),
+    item('ship', 'walvis', 'Titan', 150, { medal: 'combo-10' }),
+    item('ship', 'kristal', 'Fantoom', 250, { medal: 'reiziger' }),
 
     item('paint', 'origineel', 'Origineel', 0),
     item('paint', 'rood', 'Rood', 15, { color: 0xff4d4d }),
@@ -71,26 +72,26 @@ export const CATALOGUE = Object.freeze([
     item('paint', 'roze', 'Roze', 20, { color: 0xff7ac8 }),
     item('paint', 'goud', 'Goud', 120, { color: 0xffc533, medal: 'foutloos' }),
 
-    item('laser', 'straal', 'Straal', 0),
+    item('laser', 'straal', 'Blaster', 0),
     item('laser', 'dubbel', 'Dubbel', 30),
     item('laser', 'plasma', 'Plasma', 60),
     item('laser', 'bliksem', 'Bliksem', 100),
-    item('laser', 'sterren', 'Sterren', 140),
-    item('laser', 'regenboog', 'Regenboog', 200, { medal: 'alle-levels' }),
+    item('laser', 'sterren', 'Torpedo', 140),
+    item('laser', 'regenboog', 'Ionkanon', 200, { medal: 'alle-levels' }),
 
-    item('trail', 'standaard', 'Standaard', 0),
-    item('trail', 'vuur', 'Vuur', 25),
-    item('trail', 'ijs', 'IJs', 25),
-    item('trail', 'bellen', 'Bellen', 50),
-    item('trail', 'sterretjes', 'Sterretjes', 90),
-    item('trail', 'regenboog', 'Regenboog', 160, { medal: 'sterrenjager' }),
+    item('trail', 'standaard', 'Ionen', 0),
+    item('trail', 'vuur', 'Naverbrander', 25),
+    item('trail', 'ijs', 'Cryo', 25),
+    item('trail', 'bellen', 'Schokgolf', 50),
+    item('trail', 'sterretjes', 'Vonken', 90),
+    item('trail', 'regenboog', 'Hyperdrive', 160, { medal: 'sterrenjager' }),
 
     item('boom', 'klassiek', 'Klassiek', 0),
-    item('boom', 'confetti', 'Confetti', 35),
-    item('boom', 'ringen', 'Ringen', 50),
-    item('boom', 'pixels', 'Pixels', 70),
-    item('boom', 'sterren', 'Sterren', 110),
-    item('boom', 'vuurwerk', 'Vuurwerk', 150, { medal: 'eerste-vlucht' }),
+    item('boom', 'confetti', 'Brokstukken', 35),
+    item('boom', 'ringen', 'Schildbreuk', 50),
+    item('boom', 'pixels', 'Desintegratie', 70),
+    item('boom', 'sterren', 'Supernova', 110),
+    item('boom', 'vuurwerk', 'Kettingreactie', 150, { medal: 'eerste-vlucht' }),
 ]);
 
 const BY_ID = new Map(CATALOGUE.map(entry => [`${entry.slot}:${entry.id}`, entry]));
