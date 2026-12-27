@@ -3,45 +3,38 @@
  * Copyright (c) 2025 Christophe van Eysendyck
  * Licensed under the MIT License
  *
- * The ships. Newton is the original pixel-art sprite; the others are drawn here at runtime,
- * in the paint the pilot chose (shipArt.js), so a new colour costs no image file.
+ * The ships. Newton is the original animated sprite; the others are images in assets/ships/,
+ * sized here. A paint tints them, the same way it tints Newton.
  */
 
 import { findItem } from '../../core/rewards.js';
-import { FRAMES, SHIP_ART, artSize, rasterShip } from './shipArt.js';
-import { hex, shade } from './textures.js';
+import { shade } from './textures.js';
+
+/** On-screen width of each image ship. The height follows from the file. */
+const WIDTHS = { raket: 210, schotel: 190, bij: 195, pijl: 170, walvis: 260, kristal: 270 };
+
+const half = Object.fromEntries(Object.entries(WIDTHS).map(([id, width]) => [id, width / 2]));
 
 /** Where the engine is, relative to the ship's centre: trails start here. */
-export const ENGINE_OFFSET = { newton: -78, raket: -80, schotel: -76, bij: -84, pijl: -82, walvis: -124, kristal: -128 };
+export const ENGINE_OFFSET = { newton: -78, ...Object.fromEntries(Object.entries(half).map(([id, x]) => [id, 8 - x])) };
 /** Where the gun is, relative to the ship's centre: lasers start here. */
-export const NOSE_OFFSET = { newton: 70, raket: 88, schotel: 76, bij: 86, pijl: 56, walvis: 124, kristal: 134 };
+export const NOSE_OFFSET = { newton: 70, ...half };
 
-/** The texture key for a ship in a paint, drawing it (all flame frames) the first time. Not for Newton. */
-export function shipTexture(scene, shipId, paintId) {
-    const key = `ship-${shipId}-${paintId}`;
+/**
+ * The texture key for an image ship, scaled to its size the first time. Baked into the texture
+ * so that callers can keep using setScale relative to 1, as they do for Newton.
+ */
+function shipTexture(scene, shipId) {
+    const key = `ship-${shipId}`;
     if (!scene.textures.exists(key)) {
-        const art = artSize(shipId);
-        const { pixel } = art;
-        const width = art.width * pixel;
-        const height = art.height * pixel;
-        const texture = scene.textures.createCanvas(key, width * FRAMES, height);
+        const image = scene.textures.get(`${key}-source`).getSourceImage();
+        const width = WIDTHS[shipId];
+        const height = Math.round((image.height * width) / image.width);
+        const texture = scene.textures.createCanvas(key, width, height);
         const ctx = texture.getContext();
-        const paint = findItem('paint', paintId)?.color ?? null;
-        for (let frame = 0; frame < FRAMES; frame++) {
-            rasterShip(shipId, paint, frame).forEach((color, i) => {
-                if (color === null) return;
-                ctx.fillStyle = hex(color);
-                ctx.fillRect(frame * width + (i % art.width) * pixel, Math.floor(i / art.width) * pixel, pixel, pixel);
-            });
-            texture.add(frame, 0, frame * width, 0, width, height);
-        }
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(image, 0, 0, width, height);
         texture.refresh();
-        scene.anims.create({
-            key,
-            frames: Array.from({ length: FRAMES }, (_, frame) => ({ key, frame })),
-            frameRate: 12,
-            repeat: -1,
-        });
     }
     return key;
 }
@@ -68,7 +61,7 @@ export function ensureNewtonAnim(scene) {
  * @param {{ ship: string, paint: string }} look  ids from the hangar
  */
 export function addShip(scene, x, y, look) {
-    const shipId = SHIP_ART[look.ship] ? look.ship : 'newton';
+    const shipId = WIDTHS[look.ship] ? look.ship : 'newton';
     let sprite;
     if (shipId === 'newton') {
         ensureNewtonAnim(scene);
@@ -76,17 +69,21 @@ export function addShip(scene, x, y, look) {
         const tint = newtonTint(look.paint);
         if (tint !== null) sprite.setTint(tint);
     } else {
-        const key = shipTexture(scene, shipId, look.paint);
-        sprite = scene.add.sprite(x, y, key, 0).play(key);
+        sprite = scene.add.image(x, y, shipTexture(scene, shipId));
+        const paint = newtonTint(look.paint);
+        if (paint !== null) sprite.setTint(paint);
     }
     sprite.shipId = shipId;
     return sprite;
 }
 
-/** The Newton sprite must be loaded by the scene; everything else is drawn. */
+/** Every scene that shows a ship loads them here. */
 export function preloadShips(scene) {
     if (!scene.textures.exists('ship')) {
         scene.load.spritesheet('ship', 'assets/spaceship.png', { frameWidth: 176, frameHeight: 96 });
+    }
+    for (const id of Object.keys(WIDTHS)) {
+        if (!scene.textures.exists(`ship-${id}-source`)) scene.load.image(`ship-${id}-source`, `assets/ships/${id}.png`);
     }
 }
 
