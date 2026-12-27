@@ -33,6 +33,21 @@ const box = (color, x, y, w, h) => part(color, [x, y], [x + w, y], [x + w, y + h
 const line = (color, x0, y0, x1, y1) => ({ type: 'line', color, x0, y0, x1, y1 });
 const dots = (color, ...points) => ({ type: 'dots', color, points });
 const flame = (x, y, length, size, tone = 'blue') => ({ type: 'flame', x, y, length, size, tone });
+/** Hull plating: panels of slightly different metal, seams, rivets and grain. */
+const plated = (color, ...points) => ({ type: 'part', color, points, plates: true });
+const slab = (color, x, y, w, h) => plated(color, [x, y], [x + w, y], [x + w, y + h], [x, y + h]);
+const rust = (x, y, rx, ry = rx) => ({ type: 'rust', x, y, rx, ry });
+const text = (color, value, x, y, scale = 1) => ({ type: 'text', color, value, x, y, scale });
+
+// 3×5 letters, only the ones painted on a hull.
+const FONT = {
+    A: '010101111101101', C: '111100100100111', G: '111100101101111', O: '111101101101111',
+    R: '110101110101101', M: '101111111101101', '-': '000000111000000', 7: '111001010010010',
+    0: '111101101101111', 4: '101101111001001',
+};
+const RUST = [0x8a4524, 0xa85a2a, 0x6b341f, 0xc07438];
+
+const vents = (x, y, count, height) => Array.from({ length: count }, (_, i) => line(BLACK, x + i * 3, y, x + i * 3, y + height));
 const canopy = (...points) => [part(GLASS, ...points), line(0xd8f6ff, points[1][0], points[1][1] + 1, points[1][0] + 4, points[1][1] + 1)];
 
 export const SHIP_ART = {
@@ -71,25 +86,41 @@ export const SHIP_ART = {
         flame(8, 32, 7, 3, 'red'),
     ] },
 
-    // Horzel: stubby attack fighter, one oversized engine, long cannon, two slanted tails.
-    bij: { color: 0xd79a22, layers: [
-        part(DARK, [30, 19], [20, 5], [28, 5], [44, 19]),
-        part(DARK, [30, 31], [22, 43], [30, 43], [44, 31]),
-        box(METAL, 12, 17, 18, 16),
-        box(DARK, 9, 19, 5, 12),
-        part('hull', [28, 18], [46, 15], [62, 19], [70, 25], [62, 31], [46, 34], [28, 32]),
-        ...canopy([46, 17], [52, 14], [60, 18], [63, 22]),
-        box(DARK, 44, 33, 14, 5),
-        box(METAL, 56, 34, 28, 2),
-        box(BLACK, 82, 33, 3, 4),
-        line(BLACK, 33, 19, 39, 31),
-        line(BLACK, 34, 19, 40, 31),
-        line(BLACK, 38, 18, 44, 32),
-        line(BLACK, 39, 18, 45, 32),
-        line(BLACK, 18, 17, 18, 32),
-        line(BLACK, 23, 17, 23, 32),
-        dots(AMBER, [23, 6], [25, 41], [66, 25]),
-        flame(8, 25, 8, 8),
+    // Muskiet: olive twin-engine fighter. The far engine boom sits higher and further back.
+    bij: { color: 0x68733a, width: 180, height: 100, pixel: 1, layers: [
+        // far boom and its tail
+        plated('trim', [20, 24], [14, 6], [28, 6], [46, 24]),
+        slab('trim', 16, 23, 104, 11),
+        part('trim', [118, 23], [134, 25], [140, 28], [134, 32], [118, 34]),
+        box(DARK, 10, 21, 9, 15),
+        line(BLACK, 122, 23, 122, 33),
+        // wing root and struts
+        plated('trim', [58, 33], [92, 33], [86, 52], [48, 52]),
+        // cockpit pod
+        plated('hull', [52, 38], [96, 34], [134, 40], [160, 47], [134, 54], [96, 57], [60, 54]),
+        part(GLASS, [88, 35], [98, 25], [116, 25], [130, 33], [138, 41], [88, 38]),
+        line(0xd8f6ff, 100, 28, 112, 28), line(0xd8f6ff, 101, 29, 106, 29),
+        line(DARK, 100, 25, 98, 37), line(DARK, 115, 25, 120, 39), line(DARK, 88, 37, 137, 40),
+        // nose guns
+        box(DARK, 148, 48, 14, 3), box(METAL, 160, 49, 17, 1), box(METAL, 154, 52, 17, 1),
+        // near boom, its engine and tail
+        plated('hull', [20, 55], [12, 30], [28, 30], [52, 55]),
+        slab('hull', 24, 54, 92, 17),
+        part(METAL, [114, 54], [130, 56], [142, 62], [130, 69], [114, 71]),
+        box(DARK, 141, 59, 3, 7), box(AMBER, 144, 61, 2, 3),
+        slab(METAL, 12, 52, 14, 21),
+        box(DARK, 8, 55, 5, 15),
+        plated('trim', [18, 70], [10, 84], [22, 84], [44, 70]),
+        line(BLACK, 66, 54, 66, 70), line(BLACK, 100, 54, 100, 70),
+        ...vents(76, 57, 7, 9),
+        line(AMBER, 104, 55, 104, 69), line(AMBER, 106, 55, 106, 69),
+        line(0xe8e2c8, 30, 36, 40, 50),
+        text(0xe8e2c8, '07', 36, 58, 2),
+        rust(97, 67, 5, 2), rust(70, 52, 3, 2),
+        dots(RED, [14, 30], [12, 83]),
+        dots(AMBER, [16, 6]),
+        flame(9, 28, 12, 9),
+        flame(7, 62, 16, 12),
     ] },
 
     // Dolk: flat black-ops needle with canards.
@@ -107,25 +138,43 @@ export const SHIP_ART = {
         flame(10, 25, 9, 5),
     ] },
 
-    // Titan: a small capital ship, with a bridge tower and rows of lit windows.
-    walvis: { color: 0x67748f, layers: [
-        box(METAL, 26, 4, 1, 9),
-        part('trim', [22, 19], [26, 12], [42, 12], [48, 19]),
-        box(DARK, 8, 18, 8, 6),
-        box(DARK, 8, 27, 8, 6),
-        box(DARK, 8, 36, 8, 4),
-        part('hull', [14, 18], [62, 18], [74, 21], [86, 27], [70, 30], [14, 30]),
-        part('trim', [14, 29], [70, 29], [58, 40], [22, 40], [14, 36]),
-        box(METAL, 62, 15, 9, 3),
-        box(METAL, 69, 16, 10, 1),
-        line(BLACK, 16, 24, 76, 24),
-        line(BLACK, 46, 18, 46, 40),
-        dots(0x9fd8ff, [29, 15], [32, 15], [35, 15], [38, 15], [41, 15]),
-        dots(AMBER, [20, 27], [24, 27], [28, 27], [36, 27], [40, 27], [52, 27], [56, 27], [60, 27], [30, 34], [34, 34], [38, 34], [52, 34]),
-        dots(RED, [26, 3]),
-        flame(7, 21, 7, 3),
-        flame(7, 30, 7, 3),
-        flame(7, 38, 5, 2),
+    // Mammoet: a very long bulk freighter. Containers on a spine, bridge at the front, big drive aft.
+    walvis: { color: 0x4a505c, width: 260, height: 100, pixel: 1, layers: [
+        // spine
+        slab(DARK, 36, 45, 188, 12),
+        // drive section
+        slab('trim', 22, 26, 42, 50),
+        part(DARK, [22, 30], [10, 24], [10, 46], [22, 42]),
+        part(DARK, [22, 60], [10, 56], [10, 78], [22, 72]),
+        box(METAL, 8, 24, 3, 23), box(METAL, 8, 56, 3, 23),
+        slab('hull', 30, 33, 26, 36),
+        ...vents(34, 40, 6, 22),
+        line(AMBER, 59, 28, 59, 73),
+        // three cargo holds
+        slab('hull', 70, 24, 40, 44), slab('hull', 114, 24, 40, 44), slab('hull', 158, 24, 40, 44),
+        ...[70, 114, 158].flatMap(x => [
+            line(BLACK, x + 2, 31, x + 38, 31), line(BLACK, x + 2, 61, x + 38, 61),
+            box(DARK, x + 4, 68, 6, 6), box(DARK, x + 30, 68, 6, 6),
+            box(METAL, x + 8, 21, 24, 3),
+        ]),
+        text(0xffcc33, 'CARGO', 71, 39, 2),
+        text(0xffcc33, 'MAM', 122, 39, 2),
+        text(0xffcc33, '704', 166, 39, 2),
+        ...[72, 116, 160].flatMap(x => Array.from({ length: 6 }, (_, i) =>
+            part(i % 2 ? BLACK : 0xd9a520, [x + i * 6, 62], [x + i * 6 + 6, 62], [x + i * 6 + 3, 67], [x + i * 6 - 3, 67]))),
+        // belly pipes and tanks
+        box(METAL, 60, 76, 140, 2), box(DARK, 86, 74, 22, 8), box(DARK, 138, 74, 30, 8),
+        // bridge and blunt nose
+        plated('hull', [202, 34], [222, 30], [246, 40], [252, 52], [244, 66], [202, 70]),
+        slab('trim', 208, 18, 24, 14),
+        box(0x9fe8ff, 222, 21, 9, 3),
+        box(METAL, 214, 5, 1, 13), box(METAL, 219, 10, 1, 8),
+        dots(AMBER, [228, 46], [232, 46], [236, 46], [240, 46], [212, 25], [216, 25]),
+        dots(RED, [214, 4], [250, 52], [24, 27]),
+        rust(84, 55, 9, 5), rust(108, 30, 3, 5), rust(151, 58, 6, 4), rust(190, 29, 7, 3),
+        rust(40, 70, 8, 3), rust(215, 63, 9, 4), rust(132, 26, 4, 2),
+        flame(7, 35, 7, 20),
+        flame(7, 67, 7, 20),
     ] },
 
     // Fantoom: two forward blades around a glowing core.
@@ -155,30 +204,56 @@ function inside(points, x, y) {
     return hit;
 }
 
+/** The art grid of a ship, and how many screen pixels one art pixel covers. */
+export function artSize(id) {
+    const { width = ART_WIDTH, height = ART_HEIGHT, pixel = PIXEL } = SHIP_ART[id];
+    return { width, height, pixel };
+}
+
+/** Fixed noise in 0…1: the same ship looks the same every time. */
+function noise(x, y) {
+    let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263);
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+}
+
+/** How much a plated pixel is lighter or darker than its paint. */
+function plating(x, y) {
+    const row = Math.floor(y / 9);
+    const shifted = x + Math.floor(noise(row, 7) * 17);
+    const column = Math.floor(shifted / 17);
+    if (y % 9 === 0 || shifted % 17 === 0) return -0.3;
+    const rivet = (y % 9 === 2 || y % 9 === 7) && (shifted % 17 === 2 || shifted % 17 === 15);
+    if (rivet) return 0.3;
+    const edge = y % 9 === 1 ? 0.12 : 0;
+    return (noise(column, row) - 0.5) * 0.24 + (noise(x, y) - 0.5) * 0.1 + edge;
+}
+
 /**
  * One frame of a ship.
  * @param {string} id  ship id with art here
  * @param {number|null} paint  hull colour; null keeps the ship's own
- * @returns {(number|null)[]} ART_WIDTH × ART_HEIGHT colours, row by row; null is transparent
+ * @returns {(number|null)[]} width × height colours (see artSize), row by row; null is transparent
  */
 export function rasterShip(id, paint = null, frame = 0) {
     const art = SHIP_ART[id];
     const hull = paint ?? art.color;
+    const { width, height } = artSize(id);
     const resolve = color => (color === 'hull' ? hull : color === 'trim' ? shade(hull, -0.3) : color);
-    const pixels = new Array(ART_WIDTH * ART_HEIGHT).fill(null);
+    const pixels = new Array(width * height).fill(null);
     const set = (x, y, color) => {
-        if (x >= 0 && y >= 0 && x < ART_WIDTH && y < ART_HEIGHT) pixels[y * ART_WIDTH + x] = color;
+        if (x >= 0 && y >= 0 && x < width && y < height) pixels[y * width + x] = color;
     };
 
     for (const layer of art.layers) {
         if (layer.type === 'part') {
             const color = resolve(layer.color);
             const has = (x, y) => inside(layer.points, x + 0.5, y + 0.5);
-            for (let y = 0; y < ART_HEIGHT; y++) {
-                for (let x = 0; x < ART_WIDTH; x++) {
+            for (let y = 0; y < height; y++) {
+                for (let x = 0; x < width; x++) {
                     if (!has(x, y)) continue;
                     // Light from above: bright top edge, dark belly.
-                    let light = 0;
+                    let light = layer.plates ? plating(x, y) : 0;
                     if (!has(x, y - 1)) light = 0.4;
                     else if (!has(x, y - 2)) light = 0.18;
                     else if (!has(x, y + 1)) light = -0.45;
@@ -194,14 +269,39 @@ export function rasterShip(id, paint = null, frame = 0) {
             }
         } else if (layer.type === 'dots') {
             layer.points.forEach(([x, y]) => set(x, y, resolve(layer.color)));
+        } else if (layer.type === 'text') {
+            [...layer.value].forEach((letter, n) => {
+                [...FONT[letter]].forEach((bit, i) => {
+                    if (bit !== '1') return;
+                    for (let dy = 0; dy < layer.scale * 1.5; dy++) {
+                        for (let dx = 0; dx < layer.scale; dx++) {
+                            set(layer.x + n * 4 * layer.scale + (i % 3) * layer.scale + dx,
+                                layer.y + Math.floor(i / 3) * Math.floor(layer.scale * 1.5) + dy, layer.color);
+                        }
+                    }
+                });
+            });
+        } else if (layer.type === 'rust') {
+            // A ragged patch, with a few streaks running down from it. Only on painted hull.
+            const stain = (x, y) => {
+                if (pixels[y * width + x] == null) return;
+                set(x, y, RUST[Math.floor(noise(x + 3, y + 11) * RUST.length)]);
+            };
+            for (let y = Math.max(0, layer.y - layer.ry); y < Math.min(height, layer.y + layer.ry * 3); y++) {
+                for (let x = layer.x - layer.rx; x <= layer.x + layer.rx; x++) {
+                    const reach = ((x - layer.x) / layer.rx) ** 2 + ((y - layer.y) / layer.ry) ** 2;
+                    const streak = y > layer.y && noise(x, layer.y) > 0.75 && noise(x, y) > 0.3;
+                    if (reach < noise(x, y) * 1.2 || streak) stain(x, y);
+                }
+            }
         }
     }
 
     // A one-pixel dark outline around the whole ship.
     const solid = pixels.slice();
-    const filled = (x, y) => x >= 0 && y >= 0 && x < ART_WIDTH && y < ART_HEIGHT && solid[y * ART_WIDTH + x] !== null;
-    for (let y = 0; y < ART_HEIGHT; y++) {
-        for (let x = 0; x < ART_WIDTH; x++) {
+    const filled = (x, y) => x >= 0 && y >= 0 && x < width && y < height && solid[y * width + x] !== null;
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
             if (!filled(x, y) && (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1))) set(x, y, BLACK);
         }
     }

@@ -8,20 +8,22 @@
  */
 
 import { findItem } from '../../core/rewards.js';
-import { ART_HEIGHT, ART_WIDTH, FRAMES, PIXEL, SHIP_ART, rasterShip } from './shipArt.js';
+import { FRAMES, SHIP_ART, artSize, rasterShip } from './shipArt.js';
 import { hex, shade } from './textures.js';
 
 /** Where the engine is, relative to the ship's centre: trails start here. */
-export const ENGINE_OFFSET = { newton: -78, raket: -76, schotel: -78, bij: -78, pijl: -76, walvis: -80, kristal: -76 };
+export const ENGINE_OFFSET = { newton: -78, raket: -76, schotel: -78, bij: -84, pijl: -76, walvis: -124, kristal: -76 };
 /** Where the gun is, relative to the ship's centre: lasers start here. */
-export const NOSE_OFFSET = { newton: 70, raket: 76, schotel: 70, bij: 76, pijl: 84, walvis: 80, kristal: 40 };
+export const NOSE_OFFSET = { newton: 70, raket: 76, schotel: 70, bij: 86, pijl: 84, walvis: 124, kristal: 40 };
 
 /** The texture key for a ship in a paint, drawing it (all flame frames) the first time. Not for Newton. */
 export function shipTexture(scene, shipId, paintId) {
     const key = `ship-${shipId}-${paintId}`;
     if (!scene.textures.exists(key)) {
-        const width = ART_WIDTH * PIXEL;
-        const height = ART_HEIGHT * PIXEL;
+        const art = artSize(shipId);
+        const { pixel } = art;
+        const width = art.width * pixel;
+        const height = art.height * pixel;
         const texture = scene.textures.createCanvas(key, width * FRAMES, height);
         const ctx = texture.getContext();
         const paint = findItem('paint', paintId)?.color ?? null;
@@ -29,7 +31,7 @@ export function shipTexture(scene, shipId, paintId) {
             rasterShip(shipId, paint, frame).forEach((color, i) => {
                 if (color === null) return;
                 ctx.fillStyle = hex(color);
-                ctx.fillRect(frame * width + (i % ART_WIDTH) * PIXEL, Math.floor(i / ART_WIDTH) * PIXEL, PIXEL, PIXEL);
+                ctx.fillRect(frame * width + (i % art.width) * pixel, Math.floor(i / art.width) * pixel, pixel, pixel);
             });
             texture.add(frame, 0, frame * width, 0, width, height);
         }
