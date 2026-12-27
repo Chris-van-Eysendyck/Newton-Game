@@ -61,7 +61,7 @@ export const CATALOGUE = Object.freeze([
     item('ship', 'bij', 'Muskiet', 120),
     item('ship', 'pijl', 'Dolk', 180),
     item('ship', 'walvis', 'Mammoet', 150, { medal: 'combo-10' }),
-    item('ship', 'kristal', 'Fantoom', 250, { medal: 'reiziger' }),
+    item('ship', 'kristal', 'Slagschip', 250, { medal: 'reiziger' }),
 
     item('paint', 'origineel', 'Origineel', 0),
     item('paint', 'rood', 'Rood', 15, { color: 0xff4d4d }),

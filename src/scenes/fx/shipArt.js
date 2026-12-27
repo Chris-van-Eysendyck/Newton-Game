@@ -14,9 +14,9 @@
 import { shade } from './textures.js';
 
 /** The art grid, and how many screen pixels one art pixel covers. */
-export const ART_WIDTH = 90;
-export const ART_HEIGHT = 50;
-export const PIXEL = 2;
+export const ART_WIDTH = 180;
+export const ART_HEIGHT = 100;
+export const PIXEL = 1;
 export const FRAMES = 3;
 
 const METAL = 0x8b93a5;
@@ -51,43 +51,75 @@ const vents = (x, y, count, height) => Array.from({ length: count }, (_, i) => l
 const canopy = (...points) => [part(GLASS, ...points), line(0xd8f6ff, points[1][0], points[1][1] + 1, points[1][0] + 4, points[1][1] + 1)];
 
 export const SHIP_ART = {
-    // Valk: single-seat interceptor, long nose, swept wing.
-    raket: { color: 0xb8403a, layers: [
-        part('trim', [16, 22], [10, 8], [18, 8], [34, 21]),
-        box(DARK, 12, 20, 10, 11),
-        part('hull', [20, 21], [40, 19], [60, 21], [84, 25], [60, 29], [40, 31], [20, 29]),
-        ...canopy([43, 20], [48, 16], [56, 17], [62, 22]),
-        part(METAL, [28, 27], [50, 27], [30, 42], [20, 42]),
-        box(DARK, 24, 40, 24, 3),
-        box(METAL, 46, 41, 8, 1),
-        line(0xf2e9d8, 36, 24, 58, 24),
-        line('trim', 34, 21, 34, 29),
-        dots(AMBER, [13, 9], [66, 25]),
-        flame(11, 25, 10, 4),
+    // Valk: a 90s endurance racer turned spaceship. Low, long nose, bubble cockpit, big rear wing.
+    raket: { color: 0xd01f24, shift: 8, width: 192, layers: [
+        // rear wing on two struts
+        box(DARK, 34, 30, 4, 16), box(DARK, 50, 30, 4, 16),
+        part(BLACK, [18, 24], [60, 26], [62, 31], [20, 31]),
+        part('trim', [14, 17], [22, 17], [26, 34], [16, 34]),
+        // body: swelling over the rear haunches, falling away into a long nose
+        part('hull', [24, 46], [34, 41], [60, 39], [80, 44], [98, 46], [126, 49], [154, 53], [172, 59], [175, 64], [166, 68], [24, 68]),
+        // bubble cockpit
+        part(0x16324f, [74, 44], [84, 34], [96, 31], [108, 34], [122, 48]),
+        part(GLASS, [88, 35], [98, 33], [107, 36], [116, 46], [94, 43]),
+        line(0xd8f6ff, 92, 35, 102, 35), line(BLACK, 100, 33, 104, 46),
+        // white racing stripe along the flank and over the nose
+        line(0xf4f1e8, 30, 52, 92, 52), line(0xf4f1e8, 30, 53, 92, 53), line(0xf4f1e8, 92, 52, 170, 61),
+        line(0xf4f1e8, 92, 53, 170, 62),
+        // side intake
+        part(BLACK, [58, 56], [84, 56], [74, 65], [58, 65]),
+        line(METAL, 61, 59, 79, 59), line(METAL, 61, 62, 75, 62),
+        // number plate
+        part(0xf4f1e8, [98, 53], [103, 50], [117, 50], [122, 55], [122, 63], [117, 67], [103, 67], [98, 62]),
+        text(BLACK, '04', 103, 53, 2),
+        // splitter, skirt, lamps
+        box(BLACK, 40, 68, 110, 3), box(BLACK, 156, 69, 22, 2),
+        part(0xffe680, [150, 55], [161, 58], [159, 61], [149, 59]),
+        box(RED, 24, 48, 3, 6),
+        // gloss along the shoulders, door and bonnet seams
+        line(0xff8a80, 40, 45, 62, 43), line(0xff8a80, 62, 43, 96, 49), line(0xff8a80, 124, 53, 150, 56),
+        line(BLACK, 92, 47, 90, 67), line(BLACK, 128, 51, 132, 67), ...vents(136, 56, 3, 4),
+        // wheel arches with glowing hover rotors where the wheels would be
+        ...[44, 140].flatMap(x => [
+            part(BLACK, [x - 13, 68], [x - 10, 60], [x - 4, 57], [x + 4, 57], [x + 10, 60], [x + 13, 68], [x + 9, 76], [x - 9, 76]),
+            part(METAL, [x - 6, 66], [x - 3, 63], [x + 3, 63], [x + 6, 66], [x + 6, 70], [x + 3, 73], [x - 3, 73], [x - 6, 70]),
+            box(0x8ff0ff, x - 2, 66, 4, 4),
+            line(0x2a9dff, x - 7, 78, x + 7, 78),
+        ]),
+        // two oversized engines
+        slab(METAL, 14, 44, 18, 11), slab(METAL, 14, 58, 18, 11),
+        box(DARK, 10, 43, 5, 13), box(DARK, 10, 57, 5, 13),
+        line(AMBER, 28, 44, 28, 54), line(AMBER, 28, 58, 28, 68),
+        flame(9, 49, 17, 11, 'red'),
+        flame(9, 63, 17, 11, 'red'),
     ] },
 
-    // Kanonboot: armoured, blunt, a turret on top and a gun under the chin.
-    schotel: { color: 0x66784a, layers: [
-        box(DARK, 40, 9, 14, 7),
-        box(METAL, 52, 11, 16, 2),
-        box(DARK, 9, 17, 12, 8),
-        box(DARK, 9, 28, 12, 8),
-        part('hull', [19, 17], [30, 14], [62, 15], [78, 22], [80, 29], [70, 36], [30, 37], [19, 33]),
-        part('trim', [28, 25], [58, 25], [64, 33], [34, 33]),
-        ...canopy([62, 18], [66, 17], [75, 22], [66, 23]),
-        box(DARK, 50, 36, 14, 5),
-        box(METAL, 62, 38, 18, 2),
-        line(BLACK, 40, 15, 40, 36),
-        line(BLACK, 58, 15, 62, 24),
-        dots(BLACK, [23, 20], [23, 30], [44, 22], [54, 22], [44, 34]),
-        dots(RED, [47, 11]),
-        dots(AMBER, [32, 29], [36, 29], [40, 29]),
-        flame(8, 21, 7, 3, 'red'),
-        flame(8, 32, 7, 3, 'red'),
+    // Kanonboot: sand-coloured armoured brick with a twin turret, a chin gun and a missile rack.
+    schotel: { color: 0x8c7a52, layers: [
+        slab(DARK, 78, 18, 30, 12),
+        box(METAL, 106, 20, 36, 3), box(METAL, 106, 26, 36, 3), box(DARK, 140, 19, 4, 5), box(DARK, 140, 25, 4, 5),
+        slab(DARK, 16, 34, 24, 17), slab(DARK, 16, 56, 24, 17),
+        box(METAL, 14, 33, 4, 19), box(METAL, 14, 55, 4, 19),
+        plated('hull', [38, 34], [60, 28], [124, 29], [156, 42], [160, 58], [142, 72], [60, 74], [38, 66]),
+        plated('trim', [56, 50], [114, 50], [126, 67], [68, 67]),
+        part(GLASS, [126, 35], [134, 34], [152, 44], [134, 46]),
+        line(DARK, 136, 36, 140, 45), line(0xd8f6ff, 129, 37, 134, 37),
+        slab('trim', 58, 34, 34, 12), ...vents(64, 36, 8, 7),
+        box(DARK, 102, 72, 28, 10), box(METAL, 128, 75, 36, 3), box(DARK, 162, 74, 4, 5),
+        slab(DARK, 52, 73, 34, 12),
+        ...[76, 80].flatMap(y => [box(BLACK, 80, y, 5, 3), dots(RED, [85, y + 1])]),
+        ...Array.from({ length: 6 }, (_, i) =>
+            part(i % 2 ? BLACK : 0xd9a520, [70 + i * 8, 68], [78 + i * 8, 68], [74 + i * 8, 73], [66 + i * 8, 73])),
+        text(0xe8e2c8, '47', 98, 35, 2),
+        rust(66, 62, 7, 4), rust(148, 62, 6, 4), rust(118, 32, 6, 2), rust(48, 40, 4, 4),
+        box(METAL, 66, 14, 1, 15), dots(RED, [66, 13]),
+        dots(AMBER, [96, 56], [102, 56], [108, 56]),
+        flame(13, 42, 13, 12, 'red'),
+        flame(13, 64, 13, 12, 'red'),
     ] },
 
     // Muskiet: olive twin-engine fighter. The far engine boom sits higher and further back.
-    bij: { color: 0x68733a, width: 180, height: 100, pixel: 1, layers: [
+    bij: { color: 0x68733a, layers: [
         // far boom and its tail
         plated('trim', [20, 24], [14, 6], [28, 6], [46, 24]),
         slab('trim', 16, 23, 104, 11),
@@ -123,23 +155,28 @@ export const SHIP_ART = {
         flame(7, 62, 16, 12),
     ] },
 
-    // Dolk: flat black-ops needle with canards.
-    pijl: { color: 0x41527c, layers: [
-        part(DARK, [20, 23], [12, 11], [22, 11], [42, 23]),
-        part('trim', [18, 27], [10, 38], [22, 38], [50, 27]),
-        box(DARK, 11, 21, 10, 9),
-        part('hull', [18, 20], [38, 19], [88, 25], [50, 30], [18, 30]),
-        ...canopy([44, 21], [49, 18], [57, 20], [63, 23]),
-        part(METAL, [60, 27], [68, 27], [62, 33], [58, 33]),
-        line(BLACK, 22, 26, 66, 26),
-        line(RED, 24, 23, 40, 23),
-        dots(RED, [13, 12], [12, 37]),
-        dots(0x9fd8ff, [72, 25], [76, 25]),
-        flame(10, 25, 9, 5),
+    // Dolk: black stealth knife, all flat facets, with canards and a red pinstripe.
+    pijl: { color: 0x333d5c, layers: [
+        plated(DARK, [40, 45], [20, 22], [38, 22], [88, 45]),
+        plated('trim', [36, 53], [14, 80], [40, 80], [104, 53]),
+        slab(DARK, 20, 41, 18, 19), box(METAL, 18, 43, 3, 6), box(METAL, 18, 52, 3, 6),
+        plated('hull', [34, 41], [76, 38], [178, 50], [112, 59], [34, 60]),
+        part('trim', [52, 51], [178, 50], [112, 59], [52, 60]),
+        part(0x2c9fe0, [90, 40], [100, 34], [116, 37], [132, 45]),
+        line(0xbdeaff, 101, 36, 112, 37), line(BLACK, 110, 36, 114, 42),
+        part(METAL, [122, 54], [138, 54], [126, 66], [116, 66]),
+        line(RED, 42, 48, 150, 50), line(RED, 30, 75, 52, 62),
+        ...vents(58, 42, 5, 4),
+        line(BLACK, 70, 39, 84, 58), line(BLACK, 134, 45, 126, 56),
+        text(0x9aa6c8, '-7', 64, 52, 1),
+        dots(RED, [21, 23], [15, 79]),
+        dots(0x9fd8ff, [146, 48], [152, 49], [158, 50]),
+        flame(17, 45, 16, 7),
+        flame(17, 55, 16, 7),
     ] },
 
     // Mammoet: a very long bulk freighter. Containers on a spine, bridge at the front, big drive aft.
-    walvis: { color: 0x4a505c, width: 260, height: 100, pixel: 1, layers: [
+    walvis: { color: 0x4a505c, width: 260, layers: [
         // spine
         slab(DARK, 36, 45, 188, 12),
         // drive section
@@ -177,20 +214,37 @@ export const SHIP_ART = {
         flame(7, 67, 7, 20),
     ] },
 
-    // Fantoom: two forward blades around a glowing core.
-    kristal: { color: 0x6f4aa8, layers: [
-        part('hull', [16, 20], [34, 10], [58, 5], [86, 11], [58, 13], [40, 19], [34, 24]),
-        part('trim', [16, 30], [34, 40], [58, 45], [86, 39], [58, 37], [40, 31], [34, 26]),
-        box(DARK, 10, 20, 10, 11),
-        part(METAL, [18, 20], [38, 21], [52, 25], [38, 29], [18, 30]),
-        ...canopy([36, 22], [39, 21], [47, 24], [39, 25]),
-        box(0xe8c8ff, 53, 23, 5, 5),
-        dots(0xffffff, [55, 25]),
-        dots(0xc48cff, [50, 25], [61, 25], [55, 20], [55, 30]),
-        line(0xc48cff, 36, 13, 72, 9),
-        line(0xc48cff, 36, 37, 72, 41),
-        dots(RED, [85, 11], [85, 39]),
-        flame(9, 25, 9, 6, 'violet'),
+    // Slagschip: a space dreadnought with the lines of a WW2 battleship. Triple gun turrets,
+    // a tall stepped bridge, a raked funnel, a bulbous bow and a red lower hull.
+    kristal: { color: 0x687282, width: 280, height: 100, layers: [
+        // stepped bridge tower, mast and range finder
+        slab('trim', 124, 44, 46, 14),
+        slab('hull', 132, 34, 30, 11), slab('hull', 137, 24, 22, 11), slab('hull', 141, 15, 14, 10),
+        box(METAL, 130, 20, 36, 3), box(METAL, 136, 33, 30, 1), box(METAL, 139, 14, 18, 1),
+        box(METAL, 147, 2, 2, 13), box(METAL, 141, 6, 14, 1),
+        // funnel and aft mast
+        plated('trim', [112, 56], [101, 31], [116, 31], [126, 56]),
+        box(BLACK, 100, 27, 17, 5),
+        line(METAL, 92, 56, 82, 25), line(METAL, 83, 31, 94, 31),
+        // turrets: two forward (one raised), one aft
+        ...[[178, 49, 1], [206, 56, 1], [60, 55, -1]].flatMap(([x, y, aim]) => [
+            box(DARK, x + 5, y + 8, 16, 6),
+            ...[0, 3, 6].map(dy => box(METAL, aim > 0 ? x + 22 : x - 24, y + 1 + dy, 28, 2)),
+            plated('hull', [x, y + 9], [x + 4, y], [x + 22, y], [x + 27, y + 9]),
+        ]),
+        // hull and bulbous bow
+        plated('hull', [22, 62], [120, 62], [200, 65], [274, 60], [262, 76], [30, 76], [22, 72]),
+        plated(0x8e2f2a, [30, 75], [262, 75], [252, 82], [262, 84], [268, 88], [258, 91], [228, 87], [52, 88], [34, 82]),
+        line(BLACK, 30, 75, 262, 75),
+        ...Array.from({ length: 24 }, (_, i) => dots(AMBER, [46 + i * 9, 70])),
+        // engines
+        slab(DARK, 16, 64, 12, 10), slab(DARK, 20, 78, 16, 9),
+        dots(0x9fd8ff, [144, 18], [147, 18], [150, 18], [140, 28], [144, 28], [148, 28], [152, 28], [136, 38], [141, 38], [146, 38], [151, 38], [156, 38]),
+        text(0xe8e2c8, '704', 232, 66, 1),
+        rust(96, 80, 9, 3), rust(204, 79, 7, 3), rust(70, 66, 4, 2),
+        dots(RED, [147, 1], [273, 60]),
+        flame(15, 69, 14, 10),
+        flame(19, 82, 15, 9),
     ] },
 };
 
@@ -241,7 +295,8 @@ export function rasterShip(id, paint = null, frame = 0) {
     const { width, height } = artSize(id);
     const resolve = color => (color === 'hull' ? hull : color === 'trim' ? shade(hull, -0.3) : color);
     const pixels = new Array(width * height).fill(null);
-    const set = (x, y, color) => {
+    const set = (column, y, color) => {
+        const x = column + (art.shift ?? 0);
         if (x >= 0 && y >= 0 && x < width && y < height) pixels[y * width + x] = color;
     };
 
@@ -284,7 +339,7 @@ export function rasterShip(id, paint = null, frame = 0) {
         } else if (layer.type === 'rust') {
             // A ragged patch, with a few streaks running down from it. Only on painted hull.
             const stain = (x, y) => {
-                if (pixels[y * width + x] == null) return;
+                if (pixels[y * width + x + (art.shift ?? 0)] == null) return;
                 set(x, y, RUST[Math.floor(noise(x + 3, y + 11) * RUST.length)]);
             };
             for (let y = Math.max(0, layer.y - layer.ry); y < Math.min(height, layer.y + layer.ry * 3); y++) {
@@ -302,7 +357,7 @@ export function rasterShip(id, paint = null, frame = 0) {
     const filled = (x, y) => x >= 0 && y >= 0 && x < width && y < height && solid[y * width + x] !== null;
     for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
-            if (!filled(x, y) && (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1))) set(x, y, BLACK);
+            if (!filled(x, y) && (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1))) pixels[y * width + x] = BLACK;
         }
     }
 
