@@ -71,16 +71,22 @@ function noise({ duration = 0.4, volume = 0.18, from = 1800, to = 200, delay = 0
     source.start(start);
 }
 
+const zap = (delay, freq = 1500) => tone({ freq, to: 180, duration: 0.13, type: 'sawtooth', volume: 0.045, delay });
+
 const LASER_SOUNDS = {
-    straal: () => tone({ freq: 1400, to: 300, duration: 0.18, type: 'square', volume: 0.05 }),
-    dubbel: () => {
-        tone({ freq: 1200, to: 260, duration: 0.16, type: 'square', volume: 0.04 });
-        tone({ freq: 1500, to: 320, duration: 0.16, type: 'square', volume: 0.04, delay: 0.05 });
-    },
+    straal: () => [0, 0.08].forEach(delay => zap(delay)),
+    dubbel: () => [0, 0.055, 0.11, 0.165].forEach((delay, i) => zap(delay, i % 2 ? 1900 : 1650)),
     plasma: () => [0, 0.07, 0.14].forEach(delay => tone({ freq: 600, to: 1200, duration: 0.09, type: 'sine', volume: 0.08, delay })),
     bliksem: () => noise({ duration: 0.25, volume: 0.12, from: 6000, to: 1500 }),
-    sterren: () => [0, 0.06, 0.12].forEach((delay, i) => tone({ freq: 1200 + i * 300, to: 2000 + i * 300, duration: 0.08, volume: 0.06, delay })),
-    regenboog: () => [523, 659, 784, 1047].forEach((freq, i) => tone({ freq, duration: 0.12, type: 'triangle', volume: 0.06, delay: i * 0.03 })),
+    sterren: () => [0, 0.11].forEach(delay => {
+        tone({ freq: 220, to: 70, duration: 0.3, type: 'triangle', volume: 0.1, delay });
+        noise({ duration: 0.3, volume: 0.07, from: 900, to: 300, delay });
+    }),
+    regenboog: () => {
+        tone({ freq: 120, to: 900, duration: 0.16, type: 'sawtooth', volume: 0.05 });
+        tone({ freq: 160, to: 55, duration: 0.4, type: 'sawtooth', volume: 0.09, delay: 0.16 });
+        noise({ duration: 0.35, volume: 0.09, from: 5000, to: 400, delay: 0.16 });
+    },
 };
 
 export const sfx = {

@@ -70,11 +70,17 @@ export function ensureFxTextures(scene) {
         g.fillStyle(0xffffff, 1);
         g.fillRect(0, 0, 10, 10);
     });
-    draw(scene, 'fx-heart', 32, 32, g => {
+    // A jagged splinter of hull, or ice.
+    draw(scene, 'fx-shard', 24, 24, g => {
         g.fillStyle(0xffffff, 1);
-        g.fillCircle(10, 11, 8);
-        g.fillCircle(22, 11, 8);
-        g.fillTriangle(3, 14, 29, 14, 16, 29);
+        g.fillPoints([{ x: 2, y: 9 }, { x: 14, y: 3 }, { x: 22, y: 14 }, { x: 9, y: 19 }], true);
+    });
+    // A streak of light, pointing right.
+    draw(scene, 'fx-streak', 64, 8, g => {
+        g.fillStyle(0xffffff, 0.35);
+        g.fillEllipse(32, 4, 64, 7);
+        g.fillStyle(0xffffff, 1);
+        g.fillEllipse(32, 4, 48, 3);
     });
     // The star the child collects: gold with a highlight.
     draw(scene, 'star-coin', 48, 48, g => {
