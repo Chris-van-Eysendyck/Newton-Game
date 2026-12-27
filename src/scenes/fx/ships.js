@@ -12,9 +12,9 @@ import { FRAMES, SHIP_ART, artSize, rasterShip } from './shipArt.js';
 import { hex, shade } from './textures.js';
 
 /** Where the engine is, relative to the ship's centre: trails start here. */
-export const ENGINE_OFFSET = { newton: -78, raket: -80, schotel: -76, bij: -84, pijl: -72, walvis: -124, kristal: -128 };
+export const ENGINE_OFFSET = { newton: -78, raket: -80, schotel: -76, bij: -84, pijl: -82, walvis: -124, kristal: -128 };
 /** Where the gun is, relative to the ship's centre: lasers start here. */
-export const NOSE_OFFSET = { newton: 70, raket: 88, schotel: 76, bij: 86, pijl: 88, walvis: 124, kristal: 134 };
+export const NOSE_OFFSET = { newton: 70, raket: 88, schotel: 76, bij: 86, pijl: 56, walvis: 124, kristal: 134 };
 
 /** The texture key for a ship in a paint, drawing it (all flame frames) the first time. Not for Newton. */
 export function shipTexture(scene, shipId, paintId) {

@@ -155,24 +155,34 @@ export const SHIP_ART = {
         flame(7, 62, 16, 12),
     ] },
 
-    // Dolk: black stealth knife, all flat facets, with canards and a red pinstripe.
-    pijl: { color: 0x333d5c, layers: [
-        plated(DARK, [40, 45], [20, 22], [38, 22], [88, 45]),
-        plated('trim', [36, 53], [14, 80], [40, 80], [104, 53]),
-        slab(DARK, 20, 41, 18, 19), box(METAL, 18, 43, 3, 6), box(METAL, 18, 52, 3, 6),
-        plated('hull', [34, 41], [76, 38], [178, 50], [112, 59], [34, 60]),
-        part('trim', [52, 51], [178, 50], [112, 59], [52, 60]),
-        part(0x2c9fe0, [90, 40], [100, 34], [116, 37], [132, 45]),
-        line(0xbdeaff, 101, 36, 112, 37), line(BLACK, 110, 36, 114, 42),
-        part(METAL, [122, 54], [138, 54], [126, 66], [116, 66]),
-        line(RED, 42, 48, 150, 50), line(RED, 30, 75, 52, 62),
-        ...vents(58, 42, 5, 4),
-        line(BLACK, 70, 39, 84, 58), line(BLACK, 134, 45, 126, 56),
-        text(0x9aa6c8, '-7', 64, 52, 1),
-        dots(RED, [21, 23], [15, 79]),
-        dots(0x9fd8ff, [146, 48], [152, 49], [158, 50]),
-        flame(17, 45, 16, 7),
-        flame(17, 55, 16, 7),
+    // Sikkel: an egg-shaped grey pod with a needle tail, between two swept scythe blades with engines.
+    pijl: { color: 0x858c9a, layers: [
+        // scythe blades: thick at the engine, curving forward into a point
+        plated('trim', [30, 16], [60, 7], [104, 4], [146, 11], [172, 30], [136, 18], [100, 15], [66, 20], [42, 27]),
+        plated('trim', [30, 84], [60, 93], [104, 96], [146, 89], [172, 70], [136, 82], [100, 85], [66, 80], [42, 73]),
+        line(RED, 62, 12, 130, 10), line(RED, 62, 88, 130, 90),
+        // struts
+        slab(DARK, 74, 16, 9, 22), slab(DARK, 74, 62, 9, 22),
+        box(METAL, 72, 25, 13, 3), box(METAL, 72, 72, 13, 3),
+        // blade engines
+        slab(DARK, 26, 14, 22, 14), slab(DARK, 26, 72, 22, 14),
+        box(METAL, 23, 13, 4, 16), box(METAL, 23, 71, 4, 16),
+        // needle tail
+        part(METAL, [10, 50], [70, 45], [70, 55]),
+        box(METAL, 4, 50, 14, 1), dots(RED, [4, 50]),
+        // pod
+        plated('hull', [66, 43], [76, 35], [92, 31], [110, 32], [124, 38], [132, 46], [132, 54], [124, 62], [110, 68], [92, 69], [76, 65], [66, 57]),
+        line(BLACK, 80, 35, 80, 65),
+        // round window
+        part(DARK, [102, 43], [108, 38], [118, 38], [126, 45], [126, 55], [118, 62], [108, 62], [102, 57]),
+        part(GLASS, [106, 45], [110, 42], [117, 42], [122, 47], [122, 53], [117, 58], [110, 58], [106, 55]),
+        line(0xd8f6ff, 109, 46, 115, 45), line(DARK, 114, 40, 114, 60), line(DARK, 104, 50, 124, 50),
+        box(METAL, 130, 56, 14, 2),
+        ...vents(84, 56, 4, 6),
+        text(0xe8e2c8, '-7', 84, 41, 2),
+        rust(94, 62, 5, 3),
+        flame(22, 21, 14, 8),
+        flame(22, 79, 14, 8),
     ] },
 
     // Mammoet: a very long bulk freighter. Containers on a spine, bridge at the front, big drive aft.
