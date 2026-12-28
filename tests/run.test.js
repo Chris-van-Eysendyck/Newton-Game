@@ -57,14 +57,14 @@ describe('run: De Reis leg', () => {
         assert.equal(run.progress.bestCombo, 20);
     });
 
-    test('questions come from unlocked tables only, as a × b = ?', () => {
+    test('questions come from unlocked tables only, as b × a = ?', () => {
         const profile = createProfile('Test', at(1));
         profile.config = setTableUnlocked(profile.config, 2, true);
         const asked = playLeg(reis(profile));
         for (const q of asked) {
             const [a, b] = q.factId.split('x').map(Number);
             assert.ok(a === 2 || a === 10, q.factId);
-            assert.equal(q.text, `${a} × ${b} = ?`);
+            assert.equal(q.text, `${b} × ${a} = ?`);
             assert.equal(q.answer, a * b);
         }
     });

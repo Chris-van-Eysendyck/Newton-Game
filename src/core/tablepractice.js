@@ -3,7 +3,7 @@
  * Copyright (c) 2025 Christophe van Eysendyck
  * Licensed under the MIT License
  *
- * Tafeltrainer: one table, chosen by the child. Round 1 asks it in order (× 1 … × 10); once all
+ * Tafeltrainer: one table, chosen by the child. Round 1 asks it in order (1 × … 10 ×); once all
  * ten are right, round 2 asks the same ten shuffled. Pure JS, no Phaser.
  *
  * A run has the same shape as core/run.js and core/drills.js (next / answer / finish / progress).

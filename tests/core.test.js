@@ -87,8 +87,8 @@ describe('facts', () => {
     });
 
     test('MULT is active; MISSING and DIV are built but disabled', () => {
-        assert.deepEqual(makeQuestion('7x8'), { factId: '7x8', shape: SHAPES.MULT, text: '7 × 8 = ?', answer: 56 });
-        assert.equal(makeQuestion('7x8', SHAPES.MISSING).text, '7 × ? = 56');
+        assert.deepEqual(makeQuestion('7x8'), { factId: '7x8', shape: SHAPES.MULT, text: '8 × 7 = ?', answer: 56 });
+        assert.equal(makeQuestion('7x8', SHAPES.MISSING).text, '? × 7 = 56');
         assert.equal(makeQuestion('7x8', SHAPES.MISSING).answer, 8);
         assert.equal(makeQuestion('7x8', SHAPES.DIV).text, '56 : 7 = ?');
         assert.equal(makeQuestion('7x8', SHAPES.DIV).answer, 8);

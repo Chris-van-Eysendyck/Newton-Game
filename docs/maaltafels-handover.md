@@ -90,6 +90,9 @@
 > - It writes nothing to `facts`, `sessions` or `calibrationDays`. In order is counting on, not
 >   retrieval, and practice must not use up the day's only creditable answer in De Reis.
 > - One star per first-try sum. Finished counts live in `hangar.stats.completed['tafel-<n>']`.
+> - **The table comes last on screen, everywhere (De Reis too):** the tafel van 7 reads `1 × 7, 2 × 7`.
+>   This overrides the notation in §4. Fact ids did not change: `7x3` is still table 7, times 3,
+>   and is shown as `3 × 7`. Saved progress stays with its table.
 
 ---
 

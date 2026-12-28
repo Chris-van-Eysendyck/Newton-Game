@@ -13,7 +13,7 @@ A first maths & logic game for 5–7 year olds, or whoever wants to learn. Enjoy
 | 3 | Splitsen (5–10), as a splitshuis |
 | 4 | Splitsen (2–20), as a splitshuis |
 | Maaltafels | De Reis: typed tafels practice with a mastery engine (in progress) |
-| Tafeltrainer | Pick one table: × 1 to × 10 in order, then the same ten shuffled. Each right answer flies the ship one planet closer to the sun |
+| Tafeltrainer | Pick one table: 1 × 7 to 10 × 7 in order, then the same ten shuffled. Each right answer flies the ship one planet closer to the sun |
 
 Every level runs on the same scene (`BaseMathScene`), with the on-screen numpad and the keyboard.
 A miss shows the right answer, and the sum comes back two sums later.
