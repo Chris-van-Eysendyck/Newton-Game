@@ -254,11 +254,11 @@ export class ParentConfig extends Phaser.Scene {
     factCell(cell) {
         const [a, b] = cell.id.split('x');
         if (cell.state === STATES.UNTESTED) {
-            return el('td', { className: 'np-untested', title: `${a} × ${b}: niet getest`, textContent: '—' });
+            return el('td', { className: 'np-untested', title: `${b} × ${a}: niet getest`, textContent: '—' });
         }
         const typed = cell.medianMs[INPUT_MODES.TYPED];
         const mc = cell.medianMs[INPUT_MODES.MC];
-        const title = `${a} × ${b}: ${STATE_LABELS[cell.state]} · ${cell.correct} juist, ${cell.wrong} fout`
+        const title = `${b} × ${a}: ${STATE_LABELS[cell.state]} · ${cell.correct} juist, ${cell.wrong} fout`
             + ` · mediaan typen ${typed === null ? '–' : seconds(typed)}, meerkeuze ${mc === null ? '–' : seconds(mc)}`;
         const text = typed === null ? STATE_LETTERS[cell.state] : `${STATE_LETTERS[cell.state]} ${seconds(typed)}`;
         return el('td', { className: `np-${cell.state}`, title, textContent: text });

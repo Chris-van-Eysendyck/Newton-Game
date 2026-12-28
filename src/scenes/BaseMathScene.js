@@ -78,6 +78,8 @@ export class BaseMathScene extends Phaser.Scene {
      * @param {boolean} [level.needsProfile]  true: refuse to play without stored progress (maaltafels)
      * @param {string} [level.doneTitle]      heading on the summary
      * @param {boolean} [level.replay]        offer OPNIEUW on the summary
+     * @param {{ label: string, scene: string }} [level.more]  an extra button on the summary
+     * @param {object} [level.sky]            options for createStarfield
      * @param {string} [level.goodbye]        last line on the summary
      */
     constructor(key, level) {
@@ -103,9 +105,10 @@ export class BaseMathScene extends Phaser.Scene {
         this.misses = 0;
         this.runStars = 0;
         this.runMedals = [];
+        this.anchor = { ...SHIP };  // where the ship hovers
 
         ensureFxTextures(this);
-        this.sky = createStarfield(this);
+        this.sky = createStarfield(this, this.level.sky);
 
         addButton(this, 90, 42, 150, 54, '◀ STOP', () => this.scene.start('Start'), { fontSize: 24, color: COLORS.red });
         this.input.keyboard.on('keydown', this.handleKey, this);
@@ -172,7 +175,7 @@ export class BaseMathScene extends Phaser.Scene {
     update(time, delta) {
         this.sky?.update(delta);
         if (this.ship && this.phase !== 'dock' && this.phase !== 'done') {
-            this.ship.y = SHIP.y + Math.sin(time / 520) * 7;
+            if (!this.ship.flying) this.ship.y = this.anchor.y + Math.sin(time / 520) * 7;
             this.glow?.setPosition(this.ship.x, this.ship.y);
         }
         if (this.target?.active && !this.target.leaving) {
@@ -197,6 +200,16 @@ export class BaseMathScene extends Phaser.Scene {
     /** The answer was judged; the base shows the feedback. */
     onAnswered(result) {}
 
+    /** What a right answer sets off. Here: shoot the target. */
+    hitEffect(result, stars) {
+        this.shootTarget(result, stars);
+    }
+
+    /** The end of the level on screen; ends in showSummary(). Here: dock at the station. */
+    arrive() {
+        this.dockAtStation();
+    }
+
     /** The leg is over: hide the input. */
     onDock() {}
 
@@ -206,12 +219,12 @@ export class BaseMathScene extends Phaser.Scene {
 
     buildShip() {
         const look = this.hangar.equipped;
-        this.glow = this.add.image(SHIP.x, SHIP.y, 'fx-dot').setTint(0x66ccff).setBlendMode(Phaser.BlendModes.ADD)
+        this.glow = this.add.image(this.anchor.x, this.anchor.y, 'fx-dot').setTint(0x66ccff).setBlendMode(Phaser.BlendModes.ADD)
             .setScale(5).setAlpha(0).setDepth(4);
-        this.ship = addShip(this, -200, SHIP.y, look).setDepth(5);
+        this.ship = addShip(this, -200, this.anchor.y, look).setDepth(5);
         this.trail = attachTrail(this, this.ship, equippedItem(this.hangar, 'trail').id, ENGINE_OFFSET[this.ship.shipId]);
-        this.shield = this.add.circle(SHIP.x, SHIP.y, 88).setStrokeStyle(5, 0x66ccff).setAlpha(0).setDepth(6);
-        this.tweens.add({ targets: this.ship, x: SHIP.x, duration: 900, ease: 'Cubic.easeOut' });
+        this.shield = this.add.circle(this.anchor.x, this.anchor.y, 88).setStrokeStyle(5, 0x66ccff).setAlpha(0).setDepth(6);
+        this.tweens.add({ targets: this.ship, x: this.anchor.x, duration: 900, ease: 'Cubic.easeOut' });
     }
 
     buildHud() {
@@ -399,12 +412,16 @@ export class BaseMathScene extends Phaser.Scene {
             this.tweens.add({ targets: this.comboText, scale: 1.35, duration: 120, yoyo: true });
         }
 
+        this.hitEffect(result, stars);
+    }
+
+    shootTarget(result, stars) {
         const power = Math.min(10, result.combo);
         const nose = { x: this.ship.x + NOSE_OFFSET[this.ship.shipId], y: this.ship.y };
         const target = this.target ?? { x: TARGET.x, y: TARGET.y };
         const laser = equippedItem(this.hangar, 'laser').id;
         sfx.laser(laser);
-        this.tweens.add({ targets: this.ship, x: SHIP.x - 10, duration: 60, yoyo: true });
+        this.tweens.add({ targets: this.ship, x: this.anchor.x - 10, duration: 60, yoyo: true });
         fireLaser(this, laser, nose, { x: target.x - 30, y: target.y }, {
             power,
             onHit: () => {
@@ -533,8 +550,12 @@ export class BaseMathScene extends Phaser.Scene {
             this.tweens.add({ targets: this.target, alpha: 0, duration: 300 });
         }
 
+        this.arrive();
+    }
+
+    dockAtStation() {
         // The station glides in from the right; the ship is pulled into its docking port.
-        const station = addStation(this, 1560, SHIP.y - 40, { scale: 0.8 });
+        const station = addStation(this, 1560, this.anchor.y - 40, { scale: 0.8 });
         this.sky.setSpeed(0.4);
         this.tweens.add({
             targets: station,
@@ -617,6 +638,7 @@ export class BaseMathScene extends Phaser.Scene {
             ['MENU', COLORS.blue, () => this.scene.start('Start')],
             ['HANGAR', COLORS.purple, () => this.scene.start('Hangar', { back: 'Start' })],
         ];
+        if (this.level.more) buttons.push([this.level.more.label, COLORS.orange, () => this.scene.start(this.level.more.scene)]);
         if (this.level.replay) buttons.push(['OPNIEUW', COLORS.green, () => this.scene.restart()]);
         const spacing = 250;
         buttons.forEach(([label, color, onClick], i) => {

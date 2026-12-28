@@ -10,8 +10,8 @@
 export const MULTIPLIERS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 
 export const SHAPES = Object.freeze({
-    MULT: 'MULT',       // a × b = ?
-    MISSING: 'MISSING', // a × ? = c   built, disabled until deeltafels
+    MULT: 'MULT',       // b × a = ?   the table comes last, as in Flemish schools: 3 × 7 is in the tafel van 7
+    MISSING: 'MISSING', // ? × a = c   built, disabled until deeltafels
     DIV: 'DIV',         // c : a = ?   built, disabled until deeltafels
 });
 
@@ -36,7 +36,7 @@ export function parseFactId(id) {
     return makeFact(Number(match[1]), Number(match[2]));
 }
 
-/** A planet's pool: a × 1 … a × 10. */
+/** A planet's pool: 1 × a … 10 × a. */
 export function tableFacts(a) {
     return MULTIPLIERS.map(b => makeFact(a, b));
 }
@@ -55,9 +55,9 @@ export function makeQuestion(id, shape = SHAPES.MULT) {
     const { a, b, product } = parseFactId(id);
     switch (shape) {
         case SHAPES.MULT:
-            return { factId: id, shape, text: `${a} × ${b} = ?`, answer: product };
+            return { factId: id, shape, text: `${b} × ${a} = ?`, answer: product };
         case SHAPES.MISSING:
-            return { factId: id, shape, text: `${a} × ? = ${product}`, answer: b };
+            return { factId: id, shape, text: `? × ${a} = ${product}`, answer: b };
         case SHAPES.DIV:
             return { factId: id, shape, text: `${product} : ${a} = ?`, answer: b };
         default:
