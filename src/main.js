@@ -13,6 +13,8 @@ import { Hangar } from './scenes/Hangar.js';
 import { ProfilePicker } from './scenes/ProfilePicker.js';
 import { ParentConfig } from './scenes/ParentConfig.js';
 import { ReisScene } from './scenes/ReisScene.js';
+import { TafelKiezer } from './scenes/TafelKiezer.js';
+import { TafelScene } from './scenes/TafelScene.js';
 
 const config = {
     type: Phaser.AUTO,
@@ -44,7 +46,9 @@ const config = {
         Hangar,         // Stars, ships, skins, medals
         ProfilePicker,  // Wie speelt er?
         ParentConfig,   // Ouderscherm
-        ReisScene       // De Reis (maaltafels, typed)
+        ReisScene,      // De Reis (maaltafels, typed)
+        TafelKiezer,    // Welke tafel?
+        TafelScene      // Tafeltrainer: one table, in order, then shuffled
     ]
 };
 

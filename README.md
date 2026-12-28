@@ -13,6 +13,7 @@ A first maths & logic game for 5–7 year olds, or whoever wants to learn. Enjoy
 | 3 | Splitsen (5–10), as a splitshuis |
 | 4 | Splitsen (2–20), as a splitshuis |
 | Maaltafels | De Reis: typed tafels practice with a mastery engine (in progress) |
+| Tafeltrainer | Pick one table: × 1 to × 10 in order, then the same ten shuffled. Each right answer flies the ship one planet closer to the sun |
 
 Every level runs on the same scene (`BaseMathScene`), with the on-screen numpad and the keyboard.
 A miss shows the right answer, and the sum comes back two sums later.
@@ -55,9 +56,11 @@ Opening `index.html` directly from disk will not work, because browsers block ES
 index.html        entry point
 src/main.js       Phaser config and scene list
 src/core/         rules: pure JS, no Phaser, tested under node
-                  (maaltafels engine, drills.js for level 1–4, rewards.js for the hangar)
+                  (maaltafels engine, drills.js for level 1–4,
+                  tablepractice.js for the Tafeltrainer, rewards.js for the hangar)
 src/scenes/       Start, HyperJump, Hangar, ProfilePicker, ParentConfig,
-                  BaseMathScene → NumpadMathScene → DrillLevels (Level1–4) and ReisScene
+                  BaseMathScene → NumpadMathScene → DrillLevels (Level1–4), ReisScene and
+                  TafelScene (Tafeltrainer; the table is picked in TafelKiezer)
 src/scenes/fx/    ships, lasers, explosions, trails, starfield, sound: all drawn or
                   synthesised at runtime, no extra asset files
 src/scenes/ui/    buttons, star counter, numpad

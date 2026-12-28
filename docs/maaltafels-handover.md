@@ -83,6 +83,14 @@
 >   because the map (step 4) doesn't exist; medals are the hook for it when it does.
 > - The rules in §3 still hold: one input (the answer), no fail state, no fact grid for the child.
 
+> **Asked by Chris, 28/12/2026: the Tafeltrainer, next to De Reis.**
+>
+> - One table, picked by the child: in order first, then shuffled (`core/tablepractice.js`).
+> - **All ten tables are open here.** The parent-screen switches (§3.5) now gate De Reis only.
+> - It writes nothing to `facts`, `sessions` or `calibrationDays`. In order is counting on, not
+>   retrieval, and practice must not use up the day's only creditable answer in De Reis.
+> - One star per first-try sum. Finished counts live in `hangar.stats.completed['tafel-<n>']`.
+
 ---
 
 ## 0. What this is

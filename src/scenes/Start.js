@@ -17,6 +17,8 @@ import { sfx } from './fx/sfx.js';
 import { FONT, ensureFxTextures } from './fx/textures.js';
 import { COLORS, addButton, addSoundToggle, addStarCounter, drawPanel } from './ui/Button.js';
 import { defaultHangar } from '../core/rewards.js';
+import { MULTIPLIERS } from '../core/facts.js';
+import { timesFinished } from '../core/tablepractice.js';
 
 const LEVELS = [
     { name: 'LEVEL 1', description: 'Plus en min tot 10', scene: 'Level1', id: 'level1', color: 0x2f8cff },
@@ -24,6 +26,7 @@ const LEVELS = [
     { name: 'LEVEL 3', description: 'Splitsen tot 10', scene: 'Level3', id: 'level3', color: 0x8a4dff },
     { name: 'LEVEL 4', description: 'Splitsen tot 20', scene: 'Level4', id: 'level4', color: 0xb03dd9 },
     { name: 'MAALTAFELS', description: 'De Reis: tafels oefenen', scene: 'ReisScene', id: 'reis', color: 0xf08c1a },
+    { name: 'TAFELTRAINER', description: 'Kies een tafel en vlieg naar de zon', scene: 'TafelKiezer', direct: true, color: 0xd9572b },
 ];
 
 export class Start extends Phaser.Scene {
@@ -131,15 +134,17 @@ export class Start extends Phaser.Scene {
         const width = 380;
         const height = 104;
         LEVELS.forEach((level, i) => {
-            const last = i === LEVELS.length - 1;
-            const x = last ? 640 : (i % 2 === 0 ? 430 : 850);
+            const x = i % 2 === 0 ? 430 : 850;
             const y = 330 + Math.floor(i / 2) * 120;
-            const button = addButton(this, x, y, last ? 460 : width, height, level.name, () => this.go(level.scene), {
+            const button = addButton(this, x, y, width, height, level.name, () => this.go(level.scene, level.direct), {
                 fontSize: 34, color: level.color, sub: level.description, radius: 22,
             });
-            const done = completed[level.id] ?? 0;
+            // The Tafeltrainer counts per table; its badge is the total.
+            const done = level.id
+                ? completed[level.id] ?? 0
+                : MULTIPLIERS.reduce((sum, table) => sum + timesFinished(completed, table), 0);
             if (done > 0) {
-                const badge = this.add.text(x + (last ? 230 : width / 2) - 14, y - height / 2 + 8, `✔ ${done}×`, {
+                const badge = this.add.text(x + width / 2 - 14, y - height / 2 + 8, `✔ ${done}×`, {
                     fontSize: '18px', fontFamily: 'Arial', color: '#7dff8a', fontStyle: 'bold', stroke: '#000000', strokeThickness: 3,
                 }).setOrigin(1, 0);
                 badge.setDepth(2);
