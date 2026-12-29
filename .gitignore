@@ -7,3 +7,8 @@ phasereditor2d.config.json
 
 # Node (tests only, no build)
 node_modules/
+
+# Secrets (keys, passwords): never on GitHub
+.env
+.env.*
+!.env.example
