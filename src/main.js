@@ -15,6 +15,7 @@ import { ParentConfig } from './scenes/ParentConfig.js';
 import { ReisScene } from './scenes/ReisScene.js';
 import { TafelKiezer } from './scenes/TafelKiezer.js';
 import { TafelScene } from './scenes/TafelScene.js';
+import { installBackButton } from './platform.js';
 
 const config = {
     type: Phaser.AUTO,
@@ -30,6 +31,9 @@ const config = {
         mode: Phaser.Scale.FIT,
         autoCenter: Phaser.Scale.CENTER_BOTH
     },
+
+    // A hand resting on the screen must not block the finger that taps.
+    input: { activePointers: 3 },
 
     physics: {
         default: 'arcade'
@@ -54,3 +58,4 @@ const config = {
 
 // A handle for debugging in the browser console and for the screenshot checks.
 window.newton = new Phaser.Game(config);
+installBackButton(window.newton);

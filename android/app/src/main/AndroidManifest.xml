@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No INTERNET permission, on purpose: everything is in the app, nothing leaves the device. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- appCategory "game" also keeps landscape on tablets, where Android 16 ignores it for other apps. -->
+    <application
+        android:allowBackup="true"
+        android:appCategory="game"
+        android:icon="@mipmap/ic_launcher"
+        android:label="Newton"
+        android:theme="@style/Newton">
+
+        <!-- configChanges: a fold, a resize or a keyboard must not reload the game mid-sum. -->
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="colorMode|density|fontScale|keyboard|keyboardHidden|layoutDirection|locale|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="sensorLandscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

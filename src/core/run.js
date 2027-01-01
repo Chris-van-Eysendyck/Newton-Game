@@ -51,9 +51,18 @@ export function createRun({ profile, levelId, now = Date.now, rng = Math.random 
     let combo = 0;
     let bestCombo = 0;
     let finished = false;
+    let awayMs = 0;
 
     const legOver = () => (level.questions !== undefined && mainAsked >= level.questions)
         || (level.softStopMs !== undefined && now() - startedAt >= level.softStopMs);
+
+    const withSession = () => {
+        if (answered === 0) return current;
+        const at = now();
+        return recordSession(current, {
+            level: level.id, at, questions: answered, correct: correctCount, durationMs: at - startedAt - awayMs,
+        });
+    };
 
     return {
         /** The next question, or null when the leg is done (main phase and end repeats). */
@@ -109,14 +118,22 @@ export function createRun({ profile, levelId, now = Date.now, rng = Math.random 
             if (!finished) {
                 finished = true;
                 question = null;
-                if (answered > 0) {
-                    const at = now();
-                    current = recordSession(current, {
-                        level: level.id, at, questions: answered, correct: correctCount, durationMs: at - startedAt,
-                    });
-                }
+                current = withSession();
             }
             return current;
+        },
+
+        /**
+         * The profile as it would be if the run ended now, for when the app may be killed in the
+         * background. The run itself goes on, and its next save replaces this one.
+         */
+        checkpoint() {
+            return finished ? current : withSession();
+        },
+
+        /** Time spent in the background, kept out of the session's duration. */
+        addAway(ms) {
+            awayMs += ms;
         },
 
         get profile() {

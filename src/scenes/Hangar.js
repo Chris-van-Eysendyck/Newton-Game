@@ -82,6 +82,11 @@ export class Hangar extends Phaser.Scene {
         this.selectItem(findItem('ship', this.hangar.equipped.ship));
     }
 
+    /** Android's back button. */
+    goBack() {
+        this.scene.start(this.back);
+    }
+
     update(time, delta) {
         this.sky?.update(delta);
         if (this.ship && !this.ship.rolling) this.ship.y = SHIP_AT.y + Math.sin(time / 500) * 8;

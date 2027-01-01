@@ -19,6 +19,24 @@ export const COLORS = {
     panel: 0x0b1030,
 };
 
+/**
+ * The smallest side of anything tappable, in game pixels. The screen is 720 high and a phone
+ * held sideways about 65 mm, so this is some 7 mm: a small finger hits it.
+ */
+const MIN_TAP = 80;
+
+/** Make an object tappable over at least MIN_TAP × MIN_TAP, however small it is drawn. */
+export function makeTappable(object, minWidth = MIN_TAP, minHeight = MIN_TAP) {
+    const { width, height } = object;
+    const w = Math.max(width, minWidth);
+    const h = Math.max(height, minHeight);
+    return object.setInteractive({
+        hitArea: new Phaser.Geom.Rectangle((width - w) / 2, (height - h) / 2, w, h),
+        hitAreaCallback: Phaser.Geom.Rectangle.Contains,
+        useHandCursor: true,
+    });
+}
+
 /** A rounded panel with a soft border; the look every box in the game shares. */
 export function drawPanel(graphics, x, y, width, height, { fill = COLORS.panel, alpha = 0.82, border = 0x7fb8ff, radius = 22 } = {}) {
     graphics.fillStyle(0x000000, 0.35);
@@ -73,17 +91,18 @@ export function addButton(scene, x, y, width, height, label, onClick, {
     let subText = null;
     if (sub) {
         subText = scene.add.text(0, height * 0.2, sub, {
-            fontSize: `${Math.round(fontSize * 0.5)}px`,
+            fontSize: `${Math.max(18, Math.round(fontSize * 0.5))}px`,
             fontFamily: 'Arial, sans-serif',
             color: subColor,
             fontStyle: 'bold',
             align: 'center',
         }).setOrigin(0.5);
+        subText.setScale(Math.min(1, (width - 16) / subText.width));
         container.add(subText);
     }
 
     container.setSize(width, height);
-    container.setInteractive({ useHandCursor: true });
+    makeTappable(container);
     container.on('pointerover', () => { hover = true; paint(); });
     container.on('pointerout', () => { hover = false; paint(); });
     container.on('pointerdown', () => {
@@ -186,7 +205,7 @@ export function toast(scene, title, subtitle = '', { y = 120, color = 0xffd23f, 
 /** The 🔊 / 🔇 switch. */
 export function addSoundToggle(scene, x, y) {
     const text = scene.add.text(x, y, sfx.muted ? '🔇' : '🔊', { fontSize: '34px' }).setOrigin(0.5);
-    text.setInteractive({ useHandCursor: true });
+    makeTappable(text, 72);
     text.on('pointerdown', () => {
         sfx.setMuted(!sfx.muted);
         text.setText(sfx.muted ? '🔇' : '🔊');
