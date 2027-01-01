@@ -32,7 +32,7 @@ With no profiles, the first level played creates one called "Piloot". With sever
 
 ## Run locally
 
-No build step: plain ES modules, with Phaser 3.80.1 loaded from the CDN. Serve the repo root
+No build step: plain ES modules, with Phaser 3.80.1 in `vendor/`. Serve the repo root
 and open http://localhost:8080:
 
 ```bash
@@ -49,6 +49,28 @@ npm test
 ```
 
 Opening `index.html` directly from disk will not work, because browsers block ES modules on `file://`.
+
+## Android app
+
+`android/` is a thin shell: one full-screen WebView showing the same files as the website, packed
+into the app. Landscape, touch only, works offline. It has no internet permission, so nothing
+leaves the device (no visitor counter either). Needs Android 7 or newer.
+
+Build it with [Android Studio](https://developer.android.com/studio) (open the `android` folder),
+or with JDK 17+ and the Android SDK:
+
+```bash
+cd android && ./gradlew assembleDebug
+```
+
+The result is `android/app/build/outputs/apk/debug/app-debug.apk`. The build copies `index.html`,
+`src/`, `assets/` and `vendor/` from the repo root, so a change to the game needs only a rebuild.
+
+- **Updating keeps the progress**, as long as the app is signed with the same key. That is why
+  `debug.keystore` is in the repo. Anyone can sign with it, so it is for your own devices only;
+  a store release needs its own private key.
+- **Uninstalling deletes the progress.** Export the profiles first (⚙ on the start screen).
+- **Website and app keep separate profiles.** Move one with export and import on the parent screen.
 
 ## Layout
 
@@ -67,6 +89,9 @@ src/scenes/ui/    buttons, star counter, numpad
 tests/            node tests for src/core
 docs/             maaltafels design handover
 assets/           images
+vendor/           Phaser
+android/          the Android app
+src/platform.js   what differs between website and app
 project.config    Phaser Editor project file
 ```
 

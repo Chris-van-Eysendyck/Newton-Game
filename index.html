@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Newton - Educational Math Game</title>
     
     <!-- GoatCounter Analytics (Privacy-friendly) -->
@@ -27,7 +27,15 @@
         body {
             line-height: 1;
             font-family: Arial, sans-serif;
-            background-color: #040218;
+            background-color: #000;  /* the game's sky is black at the top and bottom too */
+            overscroll-behavior: none;
+        }
+
+        /* On a screen wider than the 16:9 game, the sky goes on beside it at the same height. */
+        @media (min-aspect-ratio: 16/9) {
+            body {
+                background: #000 url('assets/space.png') center / auto 100% repeat-x;
+            }
         }
 
         ol, ul {
@@ -45,6 +53,13 @@
             color: inherit;
         }
 
+        #game-container canvas {
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
         #game-container {
             width: 100%;
             height: 100%;
@@ -58,7 +73,7 @@
     <div id="game-container"></div>
     
     <!-- Phaser 3 Library -->
-    <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+    <script src="./vendor/phaser-3.80.1.min.js"></script>
     
     <!-- Game Code -->
     <script type="module" src="./src/main.js"></script>

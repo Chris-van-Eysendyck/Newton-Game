@@ -15,8 +15,9 @@ import { ENGINE_OFFSET, NOSE_OFFSET, addShip, barrelRoll, preloadShips } from '.
 import { attachTrail, explode, fireLaser } from './fx/weapons.js';
 import { sfx } from './fx/sfx.js';
 import { FONT, ensureFxTextures } from './fx/textures.js';
-import { COLORS, addButton, addSoundToggle, addStarCounter, drawPanel } from './ui/Button.js';
+import { COLORS, addButton, addSoundToggle, addStarCounter, drawPanel, makeTappable } from './ui/Button.js';
 import { defaultHangar } from '../core/rewards.js';
+import { FEEDBACK_MAIL, isApp } from '../platform.js';
 import { MULTIPLIERS } from '../core/facts.js';
 import { timesFinished } from '../core/tablepractice.js';
 
@@ -66,18 +67,19 @@ export class Start extends Phaser.Scene {
         });
         if (canBuy) this.tweens.add({ targets: hangarButton, scale: 1.07, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
 
-        // Footer
-        this.add.text(640, 668, 'Feedback? ravendatainsight@gmail.com', {
-            fontSize: '18px', fontFamily: 'Arial', color: '#6f86b8',
-        }).setOrigin(0.5)
-            .setInteractive({ useHandCursor: true })
-            .on('pointerdown', () => { window.location.href = 'mailto:ravendatainsight@gmail.com?subject=Newton Game Feedback'; });
+        // Footer. In the app this link is on the parent screen: a child shouldn't land in the mail.
+        if (!isApp) {
+            this.add.text(640, 668, `Feedback? ${FEEDBACK_MAIL}`, {
+                fontSize: '18px', fontFamily: 'Arial', color: '#6f86b8',
+            }).setOrigin(0.5)
+                .setInteractive({ useHandCursor: true })
+                .on('pointerdown', () => { window.location.href = `mailto:${FEEDBACK_MAIL}?subject=Newton Game Feedback`; });
+        }
 
         addSoundToggle(this, 1180, 690);
         // Parent screen: reachable from the start screen, deliberately not prominent
-        this.add.text(1262, 704, '⚙', { fontSize: '30px', fontFamily: 'Arial', color: '#666666' })
-            .setOrigin(1)
-            .setInteractive({ useHandCursor: true })
+        const gear = this.add.text(1262, 704, '⚙', { fontSize: '30px', fontFamily: 'Arial', color: '#666666' }).setOrigin(1);
+        makeTappable(gear, 72)
             .on('pointerdown', () => this.scene.start('ParentConfig'));
     }
 

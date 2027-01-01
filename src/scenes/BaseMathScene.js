@@ -118,6 +118,10 @@ export class BaseMathScene extends Phaser.Scene {
         this.onPageShow = event => event.persisted && this.scene.start('Start');
         window.addEventListener('pagehide', this.onPageHide);
         window.addEventListener('pageshow', this.onPageShow);
+        // A phone app is sent to the background and maybe killed there, without a pagehide.
+        this.hiddenAt = null;
+        this.onVisibility = () => (document.hidden ? this.goneToBackground() : this.backFromBackground());
+        document.addEventListener('visibilitychange', this.onVisibility);
         this.events.once('shutdown', this.cleanUp, this);
 
         const profile = this.loadProfile();
@@ -685,6 +689,19 @@ export class BaseMathScene extends Phaser.Scene {
         if (answered > 0) this.save(this.currentProfile());
     }
 
+    /** Keep what is done so far, session included; the level waits where it was. */
+    goneToBackground() {
+        this.hiddenAt = Date.now();
+        this.clock.interrupt();
+        if (!this.run?.checkpoint || this.run.progress.finished || this.run.progress.answered === 0) return;
+        this.save({ ...this.run.checkpoint(), hangar: this.hangar });
+    }
+
+    backFromBackground() {
+        if (this.hiddenAt !== null) this.run?.addAway?.(Date.now() - this.hiddenAt);
+        this.hiddenAt = null;
+    }
+
     /** A failed save must be visible: a data gap never passes as a clean report. */
     save(profile) {
         if (this.offline) return;
@@ -720,5 +737,6 @@ export class BaseMathScene extends Phaser.Scene {
         this.finishAndSave();
         window.removeEventListener('pagehide', this.onPageHide);
         window.removeEventListener('pageshow', this.onPageShow);
+        document.removeEventListener('visibilitychange', this.onVisibility);
     }
 }

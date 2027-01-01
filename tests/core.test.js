@@ -483,6 +483,21 @@ describe('clock', () => {
         t = 1000;
         assert.equal(clock.mark(), 200);
     });
+
+    test('going to the background voids a running measurement, not a finished one', () => {
+        let t = 0;
+        const clock = createLatencyClock(() => t);
+        clock.start();
+        clock.interrupt();
+        t = 240000;
+        assert.equal(clock.mark(), null, 'a phone call is not a slow answer');
+
+        clock.start();
+        t += 900;
+        clock.mark();
+        clock.interrupt();
+        assert.equal(clock.latencyMs, 900);
+    });
 });
 
 describe('profile', () => {

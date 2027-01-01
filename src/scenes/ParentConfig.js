@@ -9,6 +9,7 @@
  * scrollable grid. See docs/maaltafels-handover.md §9.
  */
 
+import { FEEDBACK_MAIL, isApp } from '../platform.js';
 import { openProfileStore } from '../storage.js';
 import { INPUT_MODES, setPlanetTable, setTableUnlocked } from '../core/config.js';
 import { MULTIPLIERS } from '../core/facts.js';
@@ -99,6 +100,10 @@ export class ParentConfig extends Phaser.Scene {
             const entries = this.store.list();
             if (!entries.some(entry => entry.slug === this.selected)) this.selected = entries[0]?.slug ?? null;
             parts.push(this.profilesSection(entries), this.profileSections());
+        }
+        if (isApp) {
+            parts.push(el('p', { className: 'np-hint' }, 'Feedback? ',
+                el('a', { href: `mailto:${FEEDBACK_MAIL}?subject=Newton Game Feedback`, textContent: FEEDBACK_MAIL })));
         }
         this.root.replaceChildren(el('div', { className: 'np-wrap' }, parts));
         this.root.scrollTop = scroll;
@@ -243,7 +248,8 @@ export class ParentConfig extends Phaser.Scene {
 
     factSection(profile) {
         return section('Feiten',
-            el('p', { className: 'np-hint', textContent: 'Rij = tafel, kolom = vermenigvuldiger. L leren, V vlot, B beheerst, met de mediane reactietijd bij typen. Grijs = nog niet getest. Beweeg over een vakje voor details.' }),
+            el('p', { className: 'np-hint', textContent: 'Rij = tafel, kolom = vermenigvuldiger. L leren, V vlot, B beheerst, met de mediane reactietijd bij typen. Grijs = nog niet getest. Tik op een vakje voor details.' }),
+            this.factDetail = el('p', { className: 'np-detail', textContent: ' ' }),
             el('div', { className: 'np-scroll' }, el('table', { className: 'np-grid' },
                 el('thead', {}, el('tr', {}, el('th', { textContent: '×' }), MULTIPLIERS.map(b => el('th', { textContent: String(b) })))),
                 el('tbody', {}, factGrid(profile).map(row => el('tr', {},
@@ -254,14 +260,20 @@ export class ParentConfig extends Phaser.Scene {
     factCell(cell) {
         const [a, b] = cell.id.split('x');
         if (cell.state === STATES.UNTESTED) {
-            return el('td', { className: 'np-untested', title: `${b} × ${a}: niet getest`, textContent: '—' });
+            const title = `${b} × ${a}: niet getest`;
+            return el('td', { className: 'np-untested', title, textContent: '—', onClick: () => this.showFact(title) });
         }
         const typed = cell.medianMs[INPUT_MODES.TYPED];
         const mc = cell.medianMs[INPUT_MODES.MC];
         const title = `${b} × ${a}: ${STATE_LABELS[cell.state]} · ${cell.correct} juist, ${cell.wrong} fout`
             + ` · mediaan typen ${typed === null ? '–' : seconds(typed)}, meerkeuze ${mc === null ? '–' : seconds(mc)}`;
         const text = typed === null ? STATE_LETTERS[cell.state] : `${STATE_LETTERS[cell.state]} ${seconds(typed)}`;
-        return el('td', { className: `np-${cell.state}`, title, textContent: text });
+        return el('td', { className: `np-${cell.state}`, title, textContent: text, onClick: () => this.showFact(title) });
+    }
+
+    /** The tooltip, for a screen without a mouse. */
+    showFact(text) {
+        this.factDetail.textContent = text;
     }
 
     thresholdSection(profile, save) {
@@ -316,12 +328,13 @@ export class ParentConfig extends Phaser.Scene {
                 status.textContent = 'Gekopieerd naar het klembord.';
             } catch {
                 output.select();
-                status.textContent = 'Kopiëren lukt hier niet: selecteer de tekst en kopieer ze zelf.';
+                // The older way still works in some places where the clipboard API is refused.
+                status.textContent = document.execCommand('copy') ? 'Gekopieerd naar het klembord.' : 'Kopiëren lukt hier niet: selecteer de tekst en kopieer ze zelf.';
             }
         };
 
         return section('Exporteren, resetten, verwijderen',
-            el('p', { className: 'np-hint', textContent: 'Voortgang staat alleen in deze browser op dit toestel. Exporteer om te verhuizen of een reservekopie te bewaren.' }),
+            el('p', { className: 'np-hint', textContent: `${isApp ? 'Voortgang staat in de app op dit toestel.' : 'Voortgang staat alleen in deze browser op dit toestel.'} Exporteer om te verhuizen of een reservekopie te bewaren.` }),
             el('div', { className: 'np-row' },
                 el('button', { type: 'button', textContent: 'Exporteer', onClick: fill }),
                 el('button', { type: 'button', textContent: 'Kopieer', onClick: copy }),
@@ -374,8 +387,10 @@ export class ParentConfig extends Phaser.Scene {
 }
 
 const CSS = `
-.np-overlay { position: fixed; inset: 0; z-index: 10; overflow: auto; background: #040218; color: #e8e8f0;
-  font: 16px/1.45 Arial, sans-serif; padding: 20px; box-sizing: border-box; }
+.np-overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 10; overflow: auto; background: #040218; color: #e8e8f0;
+  font: 16px/1.45 Arial, sans-serif; box-sizing: border-box;
+  padding: 20px calc(20px + env(safe-area-inset-right)) 20px calc(20px + env(safe-area-inset-left));
+  touch-action: pan-x pan-y; user-select: text; }
 .np-overlay * { box-sizing: border-box; }
 .np-wrap { max-width: 980px; margin: 0 auto; }
 .np-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
@@ -398,6 +413,13 @@ const CSS = `
 .np-ok { background: rgba(0, 170, 0, 0.22); }
 .np-error { background: rgba(200, 0, 0, 0.35); }
 .np-warn { color: #ffaa44; }
+.np-detail { min-height: 1.45em; margin: 0 0 8px; }
+@media (pointer: coarse) {
+  .np-overlay button, .np-overlay input[type=text], .np-overlay select, .np-overlay summary { min-height: 48px; }
+  .np-overlay summary { padding: 12px 0; }
+  .np-tables label { display: flex; align-items: center; gap: 8px; min-height: 48px; }
+  .np-overlay input[type=checkbox] { width: 26px; height: 26px; }
+}
 .np-scroll { overflow-x: auto; }
 .np-overlay table { border-collapse: collapse; }
 .np-overlay th, .np-overlay td { padding: 4px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); text-align: left; white-space: nowrap; }

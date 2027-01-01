@@ -1,0 +1,85 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace = 'app.newton'
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = 'app.newton'
+        minSdk = 24
+        targetSdk = 36
+        // Raise versionCode for every build that should install over an older one.
+        versionCode = 1
+        versionName = '1.0'
+    }
+
+    signingConfigs {
+        // In the repo so that every machine builds an app that installs over the last one. Without
+        // that, Android demands an uninstall first, and the progress goes with it.
+        // Anyone can sign with this key: for your own devices only, never for a store.
+        debug {
+            storeFile = file('debug.keystore')
+            storePassword = 'android'
+            keyAlias = 'androiddebugkey'
+            keyPassword = 'android'
+        }
+    }
+
+    buildTypes {
+        debug {
+            // Lives next to a store version, should there ever be one.
+            applicationIdSuffix = '.debug'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.activity:activity:1.13.1'
+    implementation 'androidx.core:core:1.20.0'
+    implementation 'androidx.webkit:webkit:1.18.0'
+}
+
+/** The game itself: the same files the website serves, taken from the repo root. */
+abstract class CopyGame extends DefaultTask {
+    @Internal
+    abstract DirectoryProperty getRepo()
+
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract ConfigurableFileCollection getGame()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutput()
+
+    @Inject
+    abstract FileSystemOperations getFiles()
+
+    @TaskAction
+    void copy() {
+        files.sync {
+            from(repo) {
+                include 'index.html', 'src/**', 'assets/**', 'vendor/**'
+            }
+            into output
+        }
+    }
+}
+
+def copyGame = tasks.register('copyGame', CopyGame) {
+    def root = rootProject.layout.projectDirectory.dir('..')
+    repo = root
+    game.from(root.file('index.html'), root.dir('src'), root.dir('assets'), root.dir('vendor'))
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.sources.assets.addGeneratedSourceDirectory(copyGame) { it.output }
+    }
+}

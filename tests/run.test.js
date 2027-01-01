@@ -171,6 +171,34 @@ describe('run: finish', () => {
         assert.deepEqual(profile.config.calibrationDays.typed, []);
     });
 
+    test('a checkpoint logs the session so far without ending or doubling it', () => {
+        const run = reis(createProfile('Test', at(1)));
+        const first = run.next();
+        assert.equal(run.checkpoint().sessions.length, 0, 'nothing answered, nothing logged');
+        run.answer({ value: first.answer, latencyMs: 1500 });
+
+        const saved = run.checkpoint();
+        assert.equal(saved.sessions.length, 1);
+        assert.equal(saved.sessions[0].questions, 1);
+        validateProfile(saved);
+        assert.equal(run.profile.sessions.length, 0);
+
+        playLeg(run);
+        assert.equal(run.finish().sessions.length, 1);
+        assert.equal(run.checkpoint().sessions.length, 1);
+    });
+
+    test('time in the background does not count as playing time', () => {
+        let t = at(1);
+        const run = reis(createProfile('Test', at(1)), { now: () => t });
+        const question = run.next();
+        t += 5000;
+        run.answer({ value: question.answer, latencyMs: 1500 });
+        t += 3600000;
+        run.addAway(3600000);
+        assert.equal(run.finish().sessions[0].durationMs, 5000);
+    });
+
     test('a second leg on the same evening earns no extra promotion credit', () => {
         const first = reis(createProfile('Test', at(1)));
         playLeg(first);

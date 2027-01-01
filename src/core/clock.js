@@ -30,6 +30,11 @@ export function createLatencyClock(now = defaultNow) {
             return latencyMs;
         },
 
+        /** The app went to the background: an unanswered sum has no honest latency any more. */
+        interrupt() {
+            if (latencyMs === null) startedAt = null;
+        },
+
         reset() {
             startedAt = null;
             latencyMs = null;
